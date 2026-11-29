@@ -7,7 +7,7 @@
 # reqpart, logvol, volgroup, raid or btrfs). Anaconda stops at Installation Destination and
 # the owner partitions by hand (README, "Install the laptop"). Never add unattended
 # partitioning here: it would have to name its target partitions explicitly and never clear
-# the disk (V-39). ci/check-configs.py and installer/build.sh fail if a storage command appears.
+# the disk (V-39). ci/check-configs.sh and installer/build.sh fail if a storage command appears.
 
 # Payload: the signed ZeroOS image, pinned by digest. The installer's signature policy
 # (installer/build.sh) makes the pull fail unless the image is signed with the ZeroOS key.

@@ -54,7 +54,7 @@ jobs:
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base=$(git rev-list --max-parents=0 HEAD | tail -1); fi
           echo "BASE=$base" >> "$GITHUB_ENV"
 
-      - name: Install just and gitleaks (pinned, checksums verified), PyYAML
+      - name: Install just and gitleaks (pinned, checksums verified)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           cd "$RUNNER_TEMP"
@@ -65,7 +65,6 @@ jobs:
           echo "$GITLEAKS_SHA256  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz -C bin gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-yaml
 
       - name: Lint workflows (actionlint)
         run: just actionlint

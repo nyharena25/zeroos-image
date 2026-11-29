@@ -17,11 +17,11 @@ hadolint:
 
 # Shell scripts (ShellCheck, pinned container).
 shellcheck:
-    docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d build_files/build.sh installer/build.sh ci/check-files.sh
+    docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d build_files/build.sh build_files/merge-containers-policy.sh installer/build.sh ci/check-files.sh ci/check-configs.sh
 
-# Configuration files (needs PyYAML).
+# Configuration files (jq, and yq in a pinned container; OS-80).
 configs:
-    python3 ci/check-configs.py
+    ci/check-configs.sh
 
 # Installer kickstart, Fedora 45 syntax (pykickstart via pipx).
 kickstart:
