@@ -1,0 +1,7 @@
+# gitleaks configuration (OS-98, docs/development-environment.md section 15.5).
+# Extends the default rules. gitleaks refuses an empty allowlist, so none is declared;
+# a reviewed exception adds an [[allowlists]] table with its paths, commits or regexes.
+title = "ZeroOS"
+
+[extend]
+useDefault = true
