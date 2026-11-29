@@ -1,0 +1,11 @@
+# Monthly grouped update proposals for pinned actions (OS-113); the owner reviews and merges.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"

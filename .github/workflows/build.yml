@@ -32,37 +32,57 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    # Every step calls a just target, so `just check` runs the same steps locally (OS-102).
+    env:
+      JUST_VERSION: "1.59.0"
+      JUST_SHA256: 409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Lint workflows (actionlint)
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
-
-      - name: Lint the Containerfiles (hadolint)
+      - name: Base commit
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          for f in Containerfile installer/Containerfile; do
-            echo "== $f"
-            docker run --rm -i hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d < "$f"
-          done
+          base=${PR_BASE:-$PUSH_BEFORE}
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base=$(git rev-list --max-parents=0 HEAD | tail -1); fi
+          echo "BASE=$base" >> "$GITHUB_ENV"
 
-      - name: Lint shell scripts (shellcheck)
-        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d build_files/build.sh installer/build.sh
-
-      - name: Check configuration files
+      - name: Install just and gitleaks (pinned, checksums verified), PyYAML
         run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --tlsv1.2 -fsSLo just.tgz "https://github.com/casey/just/releases/download/$JUST_VERSION/just-$JUST_VERSION-x86_64-unknown-linux-musl.tar.gz"
+          echo "$JUST_SHA256  just.tgz" | sha256sum -c -
+          tar -xzf just.tgz -C bin just
+          curl --proto '=https' --tlsv1.2 -fsSLo gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz -C bin gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-yaml
-          python3 ci/check-configs.py
 
+      - name: Lint workflows (actionlint)
+        run: just actionlint
+      - name: Lint the Containerfiles (hadolint)
+        run: just hadolint
+      - name: Lint shell scripts (shellcheck)
+        run: just shellcheck
+      - name: Check configuration files
+        run: just configs
       - name: Validate the installer kickstart (pykickstart, Fedora 45 syntax)
-        run: |
-          zeros=0000000000000000000000000000000000000000000000000000000000000000
-          sed -e "s|@PAYLOAD_SOURCE@|ghcr.io/nyharena25/zeroos@sha256:$zeros|" \
-              -e "s|@PAYLOAD_TARGET@|ghcr.io/nyharena25/zeroos:testing|" \
-              installer/zeroos.ks.in > "$RUNNER_TEMP/zeroos.ks"
-          pipx run --spec pykickstart==3.77 ksvalidator -v F45 "$RUNNER_TEMP/zeroos.ks"
+        run: just kickstart
+      - name: Whitespace (git diff --check)
+        run: just diff-check
+      - name: Forbidden files
+        run: just files
+      - name: Secrets (gitleaks)
+        run: just secrets
 
   build:
     name: Build laptop image
