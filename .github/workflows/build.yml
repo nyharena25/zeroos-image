@@ -256,10 +256,12 @@ jobs:
           mkdir -p bin && tar -xzf syft.tgz -C bin syft
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      # OS-158: a signed package list (SPDX) and a build provenance statement, attached to the
-      # digest with the same key and the same legacy format as the signature. syft reads the
+      # OS-158, OS-190: a signed package list (SPDX) and a build provenance statement, attached to
+      # the digest with the same key and the same legacy format as the signature. syft reads the
       # pushed, signed digest from GHCR: it cannot see Podman's local storage without a Podman
-      # socket, and the list must describe exactly what was signed.
+      # socket, and the list must describe exactly what was signed. Attestations skip Rekor upload
+      # (`--tlog-upload=false`, verified with `--insecure-ignore-tlog`) because the multi-MB SPDX
+      # SBOM trips Rekor's request limit; the image signature stays in Rekor.
       - name: Attach the SBOM and the build provenance
         if: env.PUBLISH == 'true'
         env:
@@ -282,10 +284,11 @@ jobs:
           for att in "spdxjson sbom.spdx.json" "slsaprovenance provenance.json"; do
             read -r type file <<<"$att"
             cosign attest --yes --new-bundle-format=false --use-signing-config=false \
+              --tlog-upload=false \
               --key env://COSIGN_PRIVATE_KEY --type "$type" \
               --predicate "$RUNNER_TEMP/$file" "$IMAGE@$DIGEST"
           done
-          cosign verify-attestation --key cosign.pub --type spdxjson "$IMAGE@$DIGEST" > /dev/null
+          cosign verify-attestation --key cosign.pub --insecure-ignore-tlog --type spdxjson "$IMAGE@$DIGEST" > /dev/null
           echo "- SBOM and build provenance attached (verified)" >> "$GITHUB_STEP_SUMMARY"
 
   # Smoke checks, step 1 (OS-183): run in the signed digest as a container. Step 2, booting it in
