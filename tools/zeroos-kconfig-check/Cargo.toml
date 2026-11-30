@@ -1,0 +1,22 @@
+# zeroos-kconfig-check: checks that the running kernel provides every option ZeroOS relies on
+# (design: ../ZeroOS/docs/os/components/zeroos-kconfig-check.md, OS-87; Rust per OS-79).
+[package]
+name = "zeroos-kconfig-check"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/nyharena25/zeroos-image"
+description = "Verifies that the running kernel provides the options ZeroOS relies on"
+publish = false
+
+[dependencies]
+serde_json = "1"
+
+# AGENTS.md section 11.2: no public item without a documentation comment.
+[lints.rust]
+missing_docs = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

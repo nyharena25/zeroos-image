@@ -6,3 +6,6 @@ cosign.key
 
 # Local Python bytecode
 __pycache__/
+
+# Rust build output (tools/*)
+target/

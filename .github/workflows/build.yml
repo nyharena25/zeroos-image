@@ -38,6 +38,8 @@ jobs:
       JUST_SHA256: 409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e
       GITLEAKS_VERSION: "8.30.1"
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      CARGO_DENY_VERSION: "0.22.2"
+      CARGO_DENY_SHA256: 9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,7 +56,7 @@ jobs:
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base=$(git rev-list --max-parents=0 HEAD | tail -1); fi
           echo "BASE=$base" >> "$GITHUB_ENV"
 
-      - name: Install just and gitleaks (pinned, checksums verified)
+      - name: Install just, gitleaks and cargo-deny (pinned, checksums verified)
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           cd "$RUNNER_TEMP"
@@ -64,6 +66,11 @@ jobs:
           curl --proto '=https' --tlsv1.2 -fsSLo gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "$GITLEAKS_SHA256  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz -C bin gitleaks
+          curl --proto '=https' --tlsv1.2 -fsSLo deny.tgz "https://github.com/EmbarkStudios/cargo-deny/releases/download/$CARGO_DENY_VERSION/cargo-deny-$CARGO_DENY_VERSION-x86_64-unknown-linux-musl.tar.gz"
+          echo "$CARGO_DENY_SHA256  deny.tgz" | sha256sum -c -
+          mkdir deny && tar -xzf deny.tgz -C deny
+          find deny -type f -name cargo-deny -exec mv {} bin/ \;
+          test -x bin/cargo-deny
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Lint workflows (actionlint)
@@ -76,6 +83,8 @@ jobs:
         run: just configs
       - name: Validate the installer kickstart (pykickstart, Fedora 45 syntax)
         run: just kickstart
+      - name: Rust tools (fmt, clippy, tests, doc gate, licences)
+        run: just tools
       - name: Whitespace (git diff --check)
         run: just diff-check
       - name: Forbidden files
