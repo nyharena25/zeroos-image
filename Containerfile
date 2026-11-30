@@ -23,10 +23,9 @@ RUN cargo build --release --locked
 
 # Base (OS-01): Aurora-DX nvidia-open, pinned by digest; its kernel is never replaced (OS-02).
 # Tracking rule (OS-03, docs/os/02): build from `stable` unless its kernel branch is end-of-life
-# and `latest` carries a supported one. `stable` carries 7.2, end-of-life on kernel.org, so this
-# follows `latest`. Pinned 2026-11-22: version latest-45.20261121.1, kernel 7.3.4-300.fc45.
-# TODO(OS-03): let CI apply the tracking rule (read the `ostree.linux` label, compare with
-#   kernel.org) and let Renovate propose digest bumps.
+# and `latest` carries a supported one. The daily track-base workflow (ci/track-base.sh, OS-183)
+# applies it and opens a pull request that rewrites the two lines below.
+# Pinned by ci/track-base.sh on 2026-11-22: tag latest, kernel 7.3.4-300.fc45.
 FROM ghcr.io/ublue-os/aurora-dx-nvidia-open:latest@sha256:9070827027618b10de5935833bdec2e59872bde593d3c519bc02668ecee93776 AS laptop
 
 LABEL org.opencontainers.image.title="ZeroOS" \

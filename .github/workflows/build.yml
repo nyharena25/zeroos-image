@@ -1,7 +1,9 @@
 ---
-# Builds the laptop stage of the ZeroOS image (docs/os/03, OS-01, OS-25).
-# Pull requests build only. Pushes to main, the daily schedule and manual runs on main
-# also push ghcr.io/nyharena25/zeroos:testing and sign it.
+# Builds the laptop stage of the ZeroOS image (docs/os/03, OS-01, OS-25; CI design version 2,
+# OS-184). Pull requests build and run the smoke checks on the local image. Pushes to main, the
+# daily schedule and manual runs on main also push ghcr.io/nyharena25/zeroos:testing, sign it,
+# attach an SBOM and a build provenance attestation, smoke-test and scan the signed digest, and
+# promote it to `stable` (then prune old digests).
 name: Build image
 
 on:
@@ -190,6 +192,10 @@ jobs:
           # TODO(docs/os/03, 12): licence gate, failing when a package licence is not on the
           #   allowlist of docs/os/12 (V-31).
 
+      - name: Smoke checks on the local image (pull requests)
+        if: env.PUBLISH != 'true'
+        run: tests/smoke.sh "localhost/zeroos:$TAG"
+
       - name: Log in to GHCR
         if: env.PUBLISH == 'true'
         env:
@@ -232,8 +238,143 @@ jobs:
             echo "- \`$IMAGE:$TAG\`"
             echo "- Digest: \`$DIGEST\` (signed, signature verified with cosign.pub)"
           } >> "$GITHUB_STEP_SUMMARY"
-          # TODO(docs/os/03, 15): VM smoke test (boot, login screen, zeroos-kconfig-check)
-          #   that promotes testing to stable.
+
+      - name: Install syft (pinned, checksum verified)
+        if: env.PUBLISH == 'true'
+        env:
+          SYFT_VERSION: "1.57.2"
+          SYFT_SHA256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --tlsv1.2 -fsSLo syft.tgz "https://github.com/anchore/syft/releases/download/v$SYFT_VERSION/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          echo "$SYFT_SHA256  syft.tgz" | sha256sum -c -
+          mkdir -p bin && tar -xzf syft.tgz -C bin syft
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # OS-158: a signed package list (SPDX) and a build provenance statement, attached to the
+      # digest with the same key and the same legacy format as the signature.
+      - name: Attach the SBOM and the build provenance
+        if: env.PUBLISH == 'true'
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          BASE: ${{ steps.base.outputs.pinned }}
+        run: |
+          syft "localhost/zeroos:$TAG" -o spdx-json > "$RUNNER_TEMP/sbom.spdx.json"
+          jq -n --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" \
+                --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+                --arg base "$BASE" --arg wf "$GITHUB_WORKFLOW_REF" \
+            '{builder: {id: $wf}, buildType: "zeroos-image/build.yml",
+              invocation: {configSource: {uri: $repo, digest: {sha1: $sha}}},
+              metadata: {buildInvocationId: $run}, materials: [{uri: $base}]}' \
+            > "$RUNNER_TEMP/provenance.json"
+          for att in "spdxjson sbom.spdx.json" "slsaprovenance provenance.json"; do
+            read -r type file <<<"$att"
+            cosign attest --yes --new-bundle-format=false --use-signing-config=false \
+              --key env://COSIGN_PRIVATE_KEY --type "$type" \
+              --predicate "$RUNNER_TEMP/$file" "$IMAGE@$DIGEST"
+          done
+          cosign verify-attestation --key cosign.pub --type spdxjson "$IMAGE@$DIGEST" > /dev/null
+          echo "- SBOM and build provenance attached (verified)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Smoke checks, step 1 (OS-183): run in the signed digest as a container. Step 2, booting it in
+  # a VM, follows after V-IM12.
+  smoke:
+    name: Smoke checks
+    needs: build
+    if: needs.build.outputs.digest != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6 # main, 2025-10-10
+      - name: Pull the signed digest
+        run: podman pull "$IMAGE@$DIGEST"
+      - name: Smoke checks
+        run: tests/smoke.sh "$IMAGE@$DIGEST"
+
+  # OS-146: critical vulnerabilities that have a fix block promotion unless ci/trivyignore lists them.
+  scan:
+    name: Vulnerability scan
+    needs: build
+    if: needs.build.outputs.digest != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+      TRIVY_VERSION: "0.76.2"
+      TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Trivy (pinned, checksum verified)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --tlsv1.2 -fsSLo trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "$TRIVY_SHA256  trivy.tgz" | sha256sum -c -
+          mkdir -p bin && tar -xzf trivy.tgz -C bin trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Report (all severities, kept as an artifact)
+        run: trivy image --quiet --format json --output "$RUNNER_TEMP/trivy.json" "$IMAGE@$DIGEST"
+      - name: Gate (critical, fixable, not in ci/trivyignore)
+        run: trivy image --quiet --severity CRITICAL --ignore-unfixed --ignorefile ci/trivyignore --exit-code 1 "$IMAGE@$DIGEST"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/trivy.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  # Promotion (03): `stable` moves to the digest that passed smoke and scan, by tag only.
+  promote:
+    name: Promote to stable
+    needs: [build, smoke, scan]
+    if: needs.build.outputs.digest != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+      - name: Tag stable
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          command -v skopeo > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
+          skopeo copy --dest-creds "$GITHUB_ACTOR:$REGISTRY_PASSWORD" --src-creds "$GITHUB_ACTOR:$REGISTRY_PASSWORD" \
+            "docker://$IMAGE@$DIGEST" "docker://$IMAGE:stable"
+      - name: Verify the signature on stable
+        run: |
+          cosign verify --key cosign.pub "$IMAGE:stable" > /dev/null
+          echo "### Promoted: \`$IMAGE:stable\` = \`$DIGEST\` (signature verified)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prune old digests (keep 14)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/prune-images.sh --apply
 
   # Installer ISO (OS-37): image-builder's generic-iso type turns installer/Containerfile, an
   # interactive Anaconda environment, into an ISO that installs the image just signed above.
