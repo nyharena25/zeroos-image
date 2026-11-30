@@ -53,3 +53,16 @@ date and who decided (the owner), in a pull request of its own.
 `shell.ref` holds the full commit hash of `zeroos-shell` that the image installs. Change it in a
 pull request of its own once the new `zeroos-shell` commit is on its `main`; the build refuses a
 clone that is not exactly at that commit.
+
+What the image takes from that commit (recipe "Shell install", OS-185):
+
+| Part | Where it goes | How |
+|---|---|---|
+| Theme, its panel layout, both marks | `/usr/share/{color-schemes,plasma,wallpapers,icons}` | `build_files/install-shell.sh` |
+| Five plasmoids, KWin layout script | `/usr/share/plasma/plasmoids`, `/usr/share/kwin/scripts` | Same |
+| Spaces defaults | `/etc/xdg/kwinrc`, `/etc/xdg/kwinrulesrc` | Same; the build stops if the base ever ships either file |
+| `zeroos-gpu-status`, `zeroos-krunner-zeroai` | `/usr/libexec/zeroos/` | Built in the `tools` stage (`--locked`, pinned toolchain), copied by the script |
+| Their user units and D-Bus activation files, KRunner plugin | `/usr/lib/systemd/user`, `/usr/share/dbus-1/services`, `/usr/share/krunner/dbusplugins` | The script, with `@BINDIR@` set to `/usr/libexec/zeroos` |
+
+A new `zeroos-shell` component reaches the image only when it is added by name to
+`install-shell.sh`, with a check in `tests/smoke.sh`, after its design is approved and it is aligned.

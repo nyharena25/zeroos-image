@@ -61,9 +61,39 @@ check "ZeroOS theme installed and named as the default look-and-feel" in_image '
     test -f /usr/share/color-schemes/ZeroOS.colors
     test -f /usr/share/plasma/desktoptheme/ZeroOS/metadata.json
     test -f /usr/share/plasma/look-and-feel/org.zeroos.desktop/contents/defaults
+    test -f /usr/share/plasma/look-and-feel/org.zeroos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
     test -f /usr/share/wallpapers/ZeroOS/metadata.json
     test -f /usr/share/icons/hicolor/scalable/apps/zeroos-logo.svg
+    test -f /usr/share/icons/hicolor/scalable/apps/zeroai-logo.svg
     grep -qx "LookAndFeelPackage=org.zeroos.desktop" /etc/xdg/kdeglobals'
+
+check "ZeroOS plasmoids and KWin layout script installed" in_image '
+    for p in org.zeroos.zeroai org.zeroos.resources org.zeroos.spaces org.zeroos.layoutengine org.zeroos.spine; do
+        jq -e ".KPlugin.Id == \"$p\"" "/usr/share/plasma/plasmoids/$p/metadata.json" > /dev/null
+    done
+    jq -e ".KPlugin.EnabledByDefault == true" /usr/share/kwin/scripts/org.zeroos.layouts/metadata.json > /dev/null
+    ! grep -rqE "executable|plasma5support|dbus-send" /usr/share/plasma/plasmoids/org.zeroos.*/contents'
+
+check "Spaces defaults: five named desktops and the starting rules" in_image '
+    grep -qx "Number=5" /etc/xdg/kwinrc
+    grep -qx "Name_1=Home" /etc/xdg/kwinrc
+    grep -qx "Name_5=Personal" /etc/xdg/kwinrc
+    grep -qx "count=4" /etc/xdg/kwinrulesrc'
+
+check "shell Rust services, units and activation files" in_image '
+    for b in zeroos-gpu-status zeroos-krunner-zeroai; do
+        test -x "/usr/libexec/zeroos/$b"
+        ! ldd "/usr/libexec/zeroos/$b" | grep -q "not found"
+    done
+    grep -qx "ExecStart=/usr/libexec/zeroos/zeroos-gpu-status" /usr/lib/systemd/user/zeroos-gpu-status.service
+    grep -qx "ExecStart=/usr/libexec/zeroos/zeroos-krunner-zeroai" /usr/lib/systemd/user/zeroos-krunner-zeroai.service
+    grep -qx "Exec=/usr/libexec/zeroos/zeroos-gpu-status" /usr/share/dbus-1/services/org.zeroos.GpuStatus1.service
+    grep -qx "SystemdService=zeroos-krunner-zeroai.service" /usr/share/dbus-1/services/org.zeroos.ZeroAIRunner.service
+    grep -qx "X-Plasma-DBusRunner-Service=org.zeroos.ZeroAIRunner" /usr/share/krunner/dbusplugins/org.zeroos.zeroai-runner.desktop
+    # --user verify needs a runtime folder, which a bare container lacks.
+    rt=$(mktemp -d)
+    cd /usr/lib/systemd/user
+    XDG_RUNTIME_DIR=$rt systemd-analyze --user verify zeroos-gpu-status.service zeroos-krunner-zeroai.service'
 
 check "bootc container lint" in_image 'bootc container lint'
 
