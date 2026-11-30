@@ -20,6 +20,16 @@ RUN cargo build --release --locked
 COPY tools/zeroos-health /src/zeroos-health
 WORKDIR /src/zeroos-health
 RUN cargo build --release --locked
+# The Rust services of zeroos-shell (OS-185), from the commit in shell.ref, with their own pinned
+# toolchain; build_files/install-shell.sh copies the binaries.
+# hadolint ignore=DL3022
+COPY --from=shell helpers/zeroos-gpu-status /src/zeroos-gpu-status
+WORKDIR /src/zeroos-gpu-status
+RUN cargo build --release --locked
+# hadolint ignore=DL3022
+COPY --from=shell krunner /src/zeroos-krunner-zeroai
+WORKDIR /src/zeroos-krunner-zeroai
+RUN cargo build --release --locked
 
 # Base (OS-01): Aurora-DX nvidia-open, pinned by digest; its kernel is never replaced (OS-02).
 # Tracking rule (OS-03, docs/os/02): build from `stable` unless its kernel branch is end-of-life
@@ -41,22 +51,14 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh
 
-# zeroos-shell theme (OS-72, OS-185). The build context `shell` is zeroos-shell at the commit in
-# shell.ref (ci/fetch-shell.sh; `just build` and CI pass it). Only aligned components are copied:
-# the theme now; its look-and-feel without the layout script until the plasmoids it places are
-# installed. /etc/xdg/kdeglobals (system_files) names the look-and-feel as the default.
-# hadolint ignore=DL3022
-COPY --from=shell theme/color-schemes/ZeroOS.colors /usr/share/color-schemes/ZeroOS.colors
-# hadolint ignore=DL3022
-COPY --from=shell theme/icons/zeroos-logo.svg /usr/share/icons/hicolor/scalable/apps/zeroos-logo.svg
-# hadolint ignore=DL3022
-COPY --from=shell theme/desktoptheme/ZeroOS /usr/share/plasma/desktoptheme/ZeroOS
-# hadolint ignore=DL3022
-COPY --from=shell theme/look-and-feel/org.zeroos.desktop/metadata.json /usr/share/plasma/look-and-feel/org.zeroos.desktop/metadata.json
-# hadolint ignore=DL3022
-COPY --from=shell theme/look-and-feel/org.zeroos.desktop/contents/defaults /usr/share/plasma/look-and-feel/org.zeroos.desktop/contents/defaults
-# hadolint ignore=DL3022
-COPY --from=shell theme/wallpapers/ZeroOS /usr/share/wallpapers/ZeroOS
+# zeroos-shell (OS-185): every aligned component, listed by name in build_files/install-shell.sh,
+# from the build context `shell` (zeroos-shell at the commit in shell.ref; ci/fetch-shell.sh, `just
+# build` and CI pass it) and the Rust services built in the tools stage. /etc/xdg/kdeglobals
+# (system_files) names the look-and-feel org.zeroos.desktop as the default.
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=shell,source=/,target=/shell \
+    --mount=type=bind,from=tools,source=/src,target=/tools \
+    /ctx/install-shell.sh /shell /tools
 
 # zeroos-kconfig-check (OS-87): checks the running kernel's options; run by the CI smoke test.
 COPY --from=tools /src/zeroos-kconfig-check/target/release/zeroos-kconfig-check /usr/libexec/zeroos/zeroos-kconfig-check
