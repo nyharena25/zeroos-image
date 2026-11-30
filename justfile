@@ -5,7 +5,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 base := env("BASE", "origin/main")
 
 # Run every check, in order; stops at the first failure.
-check: actionlint hadolint shellcheck configs kickstart diff-check files secrets
+check: actionlint hadolint shellcheck configs kickstart tools diff-check files secrets
 
 # GitHub workflows (actionlint, pinned container).
 actionlint:
@@ -22,6 +22,12 @@ shellcheck:
 # Configuration files (jq, and yq in a pinned container; OS-80).
 configs:
     ci/check-configs.sh
+
+# Rust tools under tools/ (OS-79): rustfmt, clippy with warnings as errors, tests, the
+# documentation gate (missing_docs denied, rustdoc warnings fail) and cargo-deny licences.
+# Each tool pins its toolchain in rust-toolchain.toml (OS-95).
+tools:
+    for d in tools/*/; do echo "== $d"; (cd "$d" && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked && RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked && cargo deny check licenses); done
 
 # Installer kickstart, Fedora 45 syntax (pykickstart via pipx).
 kickstart:

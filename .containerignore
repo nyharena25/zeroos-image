@@ -1,0 +1,3 @@
+# Not sent to the image build context: Rust build output and git metadata.
+**/target
+.git
