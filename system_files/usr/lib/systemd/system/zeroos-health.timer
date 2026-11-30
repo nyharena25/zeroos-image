@@ -1,0 +1,11 @@
+# Runs the ZeroOS health check every five minutes (docs/os/06, OS-182).
+[Unit]
+Description=Run the ZeroOS health check every five minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

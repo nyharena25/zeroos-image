@@ -21,6 +21,6 @@ disable rpm-ostree-countme.timer
 # OS-24: audit active. TODO(V-30): check whether the base already enables it.
 enable auditd.service
 
-# TODO(OS-30): ship zeroos-health.service, zeroos-health.timer and
-# /usr/libexec/zeroos/zeroos-health (docs/os/06), then uncomment.
-#enable zeroos-health.timer
+# OS-89, OS-182: the health check every five minutes and its root readings at boot and daily.
+enable zeroos-health.timer
+enable zeroos-health-privileged.timer

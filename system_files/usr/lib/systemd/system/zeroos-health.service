@@ -1,0 +1,31 @@
+# ZeroOS health check, main run (docs/os/components/zeroos-health.md, version 2, OS-182).
+[Unit]
+Description=ZeroOS health check
+Documentation=https://github.com/nyharena25/zeroos-image/tree/main/tools/zeroos-health
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeroos/zeroos-health
+# Exit 1 means "degraded": the check worked and the file is written.
+SuccessExitStatus=1
+# OS-124: no root; the journal through its read group.
+User=zeroos-health
+Group=zeroos-health
+SupplementaryGroups=systemd-journal
+Nice=10
+IOSchedulingClass=idle
+ReadWritePaths=/run/zeroos
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native

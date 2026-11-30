@@ -17,6 +17,9 @@ FROM docker.io/library/rust:1.100-slim@sha256:24516ae4487ab804e3db145c93f7240e58
 COPY tools/zeroos-kconfig-check /src/zeroos-kconfig-check
 WORKDIR /src/zeroos-kconfig-check
 RUN cargo build --release --locked
+COPY tools/zeroos-health /src/zeroos-health
+WORKDIR /src/zeroos-health
+RUN cargo build --release --locked
 
 # Base (OS-01): Aurora-DX nvidia-open, pinned by digest; its kernel is never replaced (OS-02).
 # Tracking rule (OS-03, docs/os/02): build from `stable` unless its kernel branch is end-of-life
@@ -41,5 +44,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 
 # zeroos-kconfig-check (OS-87): checks the running kernel's options; run by the CI smoke test.
 COPY --from=tools /src/zeroos-kconfig-check/target/release/zeroos-kconfig-check /usr/libexec/zeroos/zeroos-kconfig-check
+# zeroos-health (OS-182): its units, system user and /run/zeroos come from system_files.
+COPY --from=tools /src/zeroos-health/target/release/zeroos-health /usr/libexec/zeroos/zeroos-health
 
 RUN bootc container lint
