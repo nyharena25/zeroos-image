@@ -41,6 +41,23 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh
 
+# zeroos-shell theme (OS-72, OS-185). The build context `shell` is zeroos-shell at the commit in
+# shell.ref (ci/fetch-shell.sh; `just build` and CI pass it). Only aligned components are copied:
+# the theme now; its look-and-feel without the layout script until the plasmoids it places are
+# installed. /etc/xdg/kdeglobals (system_files) names the look-and-feel as the default.
+# hadolint ignore=DL3022
+COPY --from=shell theme/color-schemes/ZeroOS.colors /usr/share/color-schemes/ZeroOS.colors
+# hadolint ignore=DL3022
+COPY --from=shell theme/icons/zeroos-logo.svg /usr/share/icons/hicolor/scalable/apps/zeroos-logo.svg
+# hadolint ignore=DL3022
+COPY --from=shell theme/desktoptheme/ZeroOS /usr/share/plasma/desktoptheme/ZeroOS
+# hadolint ignore=DL3022
+COPY --from=shell theme/look-and-feel/org.zeroos.desktop/metadata.json /usr/share/plasma/look-and-feel/org.zeroos.desktop/metadata.json
+# hadolint ignore=DL3022
+COPY --from=shell theme/look-and-feel/org.zeroos.desktop/contents/defaults /usr/share/plasma/look-and-feel/org.zeroos.desktop/contents/defaults
+# hadolint ignore=DL3022
+COPY --from=shell theme/wallpapers/ZeroOS /usr/share/wallpapers/ZeroOS
+
 # zeroos-kconfig-check (OS-87): checks the running kernel's options; run by the CI smoke test.
 COPY --from=tools /src/zeroos-kconfig-check/target/release/zeroos-kconfig-check /usr/libexec/zeroos/zeroos-kconfig-check
 # zeroos-health (OS-182): its units, system user and /run/zeroos come from system_files.
