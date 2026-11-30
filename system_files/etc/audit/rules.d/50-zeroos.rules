@@ -1,0 +1,13 @@
+# ZeroOS: OS-24, docs/os/06 (recipe, correction 82). Contents exactly as in the design file.
+-b 8192
+-f 1
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/sudoers -p wa -k privilege
+-w /etc/sudoers.d/ -p wa -k privilege
+-w /etc/firewalld/ -p wa -k firewall
+-w /etc/systemd/system/ -p wa -k systemd_units
+-w /etc/containers/policy.json -p wa -k image_policy
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modules
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root_exec

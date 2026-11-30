@@ -18,12 +18,33 @@ install -D -m 0644 /ctx/cosign.pub /etc/pki/containers/zeroos-cosign.pub
 # pinned on 2026-11-22 already has it (29.10.0), so this is a no-op kept as a guarantee.
 # The repository is named explicitly, so this works whether or not the base left it enabled.
 dnf -y install --enablerepo=docker-ce-stable docker-ce-rootless-extras
-# OS-80: the policy merge below is shell and jq; a no-op if the base already has jq.
-dnf -y install jq
-# TODO(09, V-32): further image packages (snapper, pam-u2f, tpm2-tss, ...) once their
-#   Fedora 45 names are checked with `dnf info` in this build.
+# Layer 1 of docs/os/09 and the recipe's list (zeroos-image-recipe.md section 2); names checked
+# against Fedora 45 in the base (V-32). jq is also needed by the policy merge below (OS-80).
+# Packages already in the base are no-ops. Developer toolchains, writing tools, spell checking
+# (05), snapshots (04, OS-11), FIDO2 PAM (06), TPM2 (04), backups (10).
+dnf -y install \
+    gcc clang llvm cmake ninja-build meson gdb \
+    git git-lfs gh just jq ripgrep \
+    texlive-scheme-medium latexmk \
+    hunspell-fr hunspell-en \
+    snapper pam-u2f tpm2-tss restic
+# Pandoc has no Fedora 45 package (nothing provides /usr/bin/pandoc; checked in the base on
+# 2026-11-30): the upstream static release, pinned and checked by SHA-256 (OS-180). Typst is not
+# in the image: mise installs it per project in the user layer (OS-180, docs/os/09).
+PANDOC_VERSION=3.14
+PANDOC_SHA256=c5f4720cdefb3f7bdc5d07202ef579feef0d1370773c873804dd8fdaa8c4f1b8
+curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/pandoc.tgz \
+    "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz"
+echo "${PANDOC_SHA256}  /tmp/pandoc.tgz" | sha256sum -c -
+tar -xzf /tmp/pandoc.tgz -C /tmp
+install -m 0755 "/tmp/pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/bin/pandoc
+install -D -m 0644 "/tmp/pandoc-${PANDOC_VERSION}/share/man/man1/pandoc.1.gz" /usr/share/man/man1/pandoc.1.gz
+rm -rf /tmp/pandoc.tgz "/tmp/pandoc-${PANDOC_VERSION}"
 # TODO(02, V-05): scx-scheds and scx_loader; packaging (COPR or release build) is open.
 dnf clean all
+# dnf leaves state that `bootc container lint` flags (nonempty-run-tmp, var-tmpfiles); /var is
+# per-machine on bootc, so nothing of the build's package state belongs in the image.
+rm -rf /run/dnf /var/lib/dnf/repos
 
 ### Signature policy for the ZeroOS registry (docs/os/03, OS-25) #####################
 # Merged in place into the policy in effect, so Universal Blue's own entries stay. Aurora ships
