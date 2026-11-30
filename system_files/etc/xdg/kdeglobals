@@ -1,0 +1,4 @@
+# ZeroOS: the default look-and-feel for new accounts is the ZeroOS theme (OS-72, OS-185).
+# Plasma applies its defaults at the first login of an account (V-SH02).
+[KDE]
+LookAndFeelPackage=org.zeroos.desktop

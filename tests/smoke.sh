@@ -57,6 +57,14 @@ check "signature policy names the ZeroOS registry" in_image '
     done
     jq -e ".transports.docker[\"ghcr.io/nyharena25/zeroos\"][0].type == \"sigstoreSigned\"" "$f" > /dev/null'
 
+check "ZeroOS theme installed and named as the default look-and-feel" in_image '
+    test -f /usr/share/color-schemes/ZeroOS.colors
+    test -f /usr/share/plasma/desktoptheme/ZeroOS/metadata.json
+    test -f /usr/share/plasma/look-and-feel/org.zeroos.desktop/contents/defaults
+    test -f /usr/share/wallpapers/ZeroOS/metadata.json
+    test -f /usr/share/icons/hicolor/scalable/apps/zeroos-logo.svg
+    grep -qx "LookAndFeelPackage=org.zeroos.desktop" /etc/xdg/kdeglobals'
+
 check "bootc container lint" in_image 'bootc container lint'
 
 echo "smoke: $failures failure(s)"
