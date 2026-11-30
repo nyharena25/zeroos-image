@@ -5,7 +5,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 base := env("BASE", "origin/main")
 
 # Run every check, in order; stops at the first failure.
-check: actionlint hadolint shellcheck configs kickstart tools diff-check files secrets
+check: actionlint hadolint shellcheck configs ci-test kickstart tools diff-check files secrets
 
 # GitHub workflows (actionlint, pinned container).
 actionlint:
@@ -17,11 +17,19 @@ hadolint:
 
 # Shell scripts (ShellCheck, pinned container).
 shellcheck:
-    docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d build_files/build.sh build_files/merge-containers-policy.sh installer/build.sh ci/check-files.sh ci/check-configs.sh
+    docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d build_files/build.sh build_files/merge-containers-policy.sh installer/build.sh ci/check-files.sh ci/check-configs.sh ci/track-base.sh ci/prune-images.sh tests/smoke.sh tests/ci/run.sh
 
 # Configuration files (jq, and yq in a pinned container; OS-80).
 configs:
     ci/check-configs.sh
+
+# Offline tests of the CI scripts: the tracking rule (V-IM82) and the prune selection (V-IM81).
+ci-test:
+    tests/ci/run.sh
+
+# Smoke checks, step 1, on a built image (default: the local `just build` result).
+smoke image="localhost/zeroos:dev":
+    tests/smoke.sh {{image}}
 
 # Rust tools under tools/ (OS-79): rustfmt, clippy with warnings as errors, tests, the
 # documentation gate (missing_docs denied, rustdoc warnings fail) and cargo-deny licences.

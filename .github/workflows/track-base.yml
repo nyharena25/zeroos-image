@@ -1,0 +1,64 @@
+---
+# Kernel tracking rule for the base image (OS-03, docs/os/02; CI design version 2, OS-183, OS-184).
+# Daily: ci/track-base.sh picks Aurora's `stable` or `latest` by kernel branch and that tag's
+# current digest. When the Containerfile's FROM line differs, it opens one pull request on a
+# branch named after the digest, then starts the build on that branch: GitHub does not start
+# workflows for pull requests opened with GITHUB_TOKEN, but it does for workflow_dispatch.
+name: Track base image
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  track:
+    name: Track base image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Apply the tracking rule
+        id: rule
+        run: |
+          command -v skopeo > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
+          ci/track-base.sh Containerfile
+
+      - name: Open the bump pull request and start its build
+        if: steps.rule.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.rule.outputs.tag }}
+          DIGEST: ${{ steps.rule.outputs.digest }}
+          KERNEL: ${{ steps.rule.outputs.kernel }}
+        run: |
+          branch="ci/base-${DIGEST#sha256:}"
+          branch=${branch:0:20}
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "A bump branch for this digest already exists ($branch); nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add Containerfile
+          git commit -m "chore(base): follow aurora-dx-nvidia-open:$TAG (kernel $KERNEL)" \
+            -m "Opened by the track-base workflow (OS-03, OS-183): $TAG@$DIGEST."
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "chore(base): follow aurora-dx-nvidia-open:$TAG (kernel $KERNEL)" \
+            --body "The kernel tracking rule (OS-03, docs/os/02) selects \`$TAG\` (kernel \`$KERNEL\`), whose digest is \`$DIGEST\`. Opened by the track-base workflow; its build is started with workflow_dispatch. Merge only after Lint and Build laptop image pass."
+          gh workflow run build.yml --ref "$branch"
