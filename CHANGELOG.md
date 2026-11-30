@@ -15,6 +15,11 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 - zram swap (half of RAM up to 8 GiB, zstd), systemd-oomd limits and the `user@` drop-in,
   logind lid and power-key behaviour, systemd manager defaults and the ZeroOS audit rules, with
   contents exactly as in docs/os 04, 05, 06 and 08 (recipe correction 82).
+- `zeroos-kconfig-check` (Rust, OS-87): checks the running kernel's options; run by the CI smoke
+  test.
+- `zeroos-health` (Rust, OS-182): writes `/run/zeroos/health.json` every five minutes as its own
+  user, with root readings at boot and daily from `zeroos-health-privileged`; both timers are
+  enabled by the preset.
 
 ### Changed
 

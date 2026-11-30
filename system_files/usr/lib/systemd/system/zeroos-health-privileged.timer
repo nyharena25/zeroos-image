@@ -1,0 +1,10 @@
+# Runs the root readings two minutes after boot and once a day (OS-181).
+[Unit]
+Description=Run the ZeroOS health root readings at boot and daily
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1d
+
+[Install]
+WantedBy=timers.target

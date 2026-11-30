@@ -1,0 +1,24 @@
+# ZeroOS health check, root collector (OS-181, OS-182): /etc drift, /boot check, NVMe health,
+# written as numbers only to /run/zeroos/privileged.json.
+[Unit]
+Description=ZeroOS health check, root readings
+Documentation=https://github.com/nyharena25/zeroos-image/tree/main/tools/zeroos-health
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zeroos/zeroos-health privileged
+Nice=10
+IOSchedulingClass=idle
+ReadWritePaths=/run/zeroos
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
