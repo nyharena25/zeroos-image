@@ -257,7 +257,9 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # OS-158: a signed package list (SPDX) and a build provenance statement, attached to the
-      # digest with the same key and the same legacy format as the signature.
+      # digest with the same key and the same legacy format as the signature. syft reads the
+      # pushed, signed digest from GHCR: it cannot see Podman's local storage without a Podman
+      # socket, and the list must describe exactly what was signed.
       - name: Attach the SBOM and the build provenance
         if: env.PUBLISH == 'true'
         env:
@@ -265,8 +267,11 @@ jobs:
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
           DIGEST: ${{ steps.push.outputs.digest }}
           BASE: ${{ steps.base.outputs.pinned }}
+          SYFT_REGISTRY_AUTH_AUTHORITY: ghcr.io
+          SYFT_REGISTRY_AUTH_USERNAME: ${{ github.actor }}
+          SYFT_REGISTRY_AUTH_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          syft "localhost/zeroos:$TAG" -o spdx-json > "$RUNNER_TEMP/sbom.spdx.json"
+          syft "registry:$IMAGE@$DIGEST" -o spdx-json > "$RUNNER_TEMP/sbom.spdx.json"
           jq -n --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" \
                 --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
                 --arg base "$BASE" --arg wf "$GITHUB_WORKFLOW_REF" \
