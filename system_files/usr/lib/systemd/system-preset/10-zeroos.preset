@@ -11,6 +11,11 @@ disable docker.socket
 # base preset enable it directly.
 disable docker.service
 
+# OS-121: no rootful Podman system socket and no container auto-update; the owner runs Podman
+# rootless. Incus, libvirt and Cockpit units wait for V-IM73 (which ones the base enables).
+disable podman.socket
+disable podman-auto-update.timer
+
 # OS-25: one updater only (uupd.timer stays enabled by Aurora). TODO(V-25): check this
 # timer's state on the base and whether uupd's schedule can be set to weekly.
 disable bootc-fetch-apply-updates.timer
@@ -24,3 +29,9 @@ enable auditd.service
 # TODO(OS-30): ship zeroos-health.service, zeroos-health.timer and
 # /usr/libexec/zeroos/zeroos-health (docs/os/06), then uncomment.
 #enable zeroos-health.timer
+
+# TODO(OS-78, OS-90): ship zeroos-backup@.service and its three timers (zeroos-backup.md),
+# then uncomment. The recipe enables the instanced timers, not zeroos-backup.timer (correction 74).
+#enable zeroos-backup@twin.timer
+#enable zeroos-backup@drive.timer
+#enable zeroos-backup@disk.timer
