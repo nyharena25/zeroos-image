@@ -259,9 +259,12 @@ jobs:
       # OS-158, OS-190: a signed package list (SPDX) and a build provenance statement, attached to
       # the digest with the same key and the same legacy format as the signature. syft reads the
       # pushed, signed digest from GHCR: it cannot see Podman's local storage without a Podman
-      # socket, and the list must describe exactly what was signed. Attestations skip Rekor upload
-      # (`--tlog-upload=false`, verified with `--insecure-ignore-tlog`) because the multi-MB SPDX
-      # SBOM trips Rekor's request limit; the image signature stays in Rekor.
+      # socket, and the list must describe exactly what was signed. syft omits per-file metadata and
+      # package-file ownership edges and compacts the JSON so the SPDX package list stays well
+      # below cosign's 128 MiB attestation verification limit (the default full-file SBOM was
+      # 350.5 MB in run 46470371163). Attestations skip Rekor upload (`--tlog-upload=false`,
+      # verified with `--insecure-ignore-tlog`) because the multi-MB SPDX SBOM trips Rekor's
+      # request limit; the image signature stays in Rekor.
       - name: Attach the SBOM and the build provenance
         if: env.PUBLISH == 'true'
         env:
@@ -272,8 +275,14 @@ jobs:
           SYFT_REGISTRY_AUTH_AUTHORITY: ghcr.io
           SYFT_REGISTRY_AUTH_USERNAME: ${{ github.actor }}
           SYFT_REGISTRY_AUTH_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          SYFT_FILE_METADATA_SELECTION: none
+          SYFT_RELATIONSHIPS_PACKAGE_FILE_OWNERSHIP: "false"
+          SYFT_RELATIONSHIPS_PACKAGE_FILE_OWNERSHIP_OVERLAP: "false"
         run: |
-          syft "registry:$IMAGE@$DIGEST" -o spdx-json > "$RUNNER_TEMP/sbom.spdx.json"
+          syft "registry:$IMAGE@$DIGEST" -o spdx-json > "$RUNNER_TEMP/sbom.raw.json"
+          jq -c . "$RUNNER_TEMP/sbom.raw.json" > "$RUNNER_TEMP/sbom.spdx.json"
+          rm -f "$RUNNER_TEMP/sbom.raw.json"
+          echo "SBOM size: $(wc -c < "$RUNNER_TEMP/sbom.spdx.json") bytes"
           jq -n --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" \
                 --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
                 --arg base "$BASE" --arg wf "$GITHUB_WORKFLOW_REF" \
@@ -287,8 +296,9 @@ jobs:
               --tlog-upload=false \
               --key env://COSIGN_PRIVATE_KEY --type "$type" \
               --predicate "$RUNNER_TEMP/$file" "$IMAGE@$DIGEST"
+            cosign verify-attestation --key cosign.pub --insecure-ignore-tlog \
+              --type "$type" "$IMAGE@$DIGEST" > /dev/null
           done
-          cosign verify-attestation --key cosign.pub --insecure-ignore-tlog --type spdxjson "$IMAGE@$DIGEST" > /dev/null
           echo "- SBOM and build provenance attached (verified)" >> "$GITHUB_STEP_SUMMARY"
 
   # Smoke checks, step 1 (OS-183): run in the signed digest as a container. Step 2, booting it in
