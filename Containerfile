@@ -35,8 +35,8 @@ RUN cargo build --release --locked
 # Tracking rule (OS-03, docs/os/02): build from `stable` unless its kernel branch is end-of-life
 # and `latest` carries a supported one. The daily track-base workflow (ci/track-base.sh, OS-183)
 # applies it and opens a pull request that rewrites the two lines below.
-# Pinned by ci/track-base.sh on 2026-11-22: tag latest, kernel 7.3.4-300.fc45.
-FROM ghcr.io/ublue-os/aurora-dx-nvidia-open:latest@sha256:9070827027618b10de5935833bdec2e59872bde593d3c519bc02668ecee93776 AS laptop
+# Pinned by ci/track-base.sh on 2026-12-01: tag stable, kernel 7.3.4-300.fc45.x86_64.
+FROM ghcr.io/ublue-os/aurora-dx-nvidia-open:stable@sha256:55a4657b3072c7f2a9db248ad700e98217a2f33d00e35c0b1c4b4314f5432e9c AS laptop
 
 LABEL org.opencontainers.image.title="ZeroOS" \
       org.opencontainers.image.description="Personal bootc image for one laptop, derived from Aurora-DX nvidia-open" \
