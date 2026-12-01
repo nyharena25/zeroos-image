@@ -277,7 +277,6 @@ jobs:
           SYFT_REGISTRY_AUTH_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           SYFT_FILE_METADATA_SELECTION: none
           SYFT_RELATIONSHIPS_PACKAGE_FILE_OWNERSHIP: "false"
-          SYFT_RELATIONSHIPS_PACKAGE_FILE_OWNERSHIP_OVERLAP: "false"
         run: |
           syft "registry:$IMAGE@$DIGEST" -o spdx-json > "$RUNNER_TEMP/sbom.raw.json"
           jq -c . "$RUNNER_TEMP/sbom.raw.json" > "$RUNNER_TEMP/sbom.spdx.json"
