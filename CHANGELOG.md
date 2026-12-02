@@ -5,6 +5,13 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ## Unreleased
 
+### Fixed
+
+- Installer ISO CI job (`Build installer ISO`) now runs on `ubuntu-22.04` (kernel `6.8`) using
+  Docker BuildKit and `image-builder-cli`'s own Podman as a temporary workaround for
+  `osbuild/osbuild#2579` on kernel `7.0`.
+- Installer build installs `pykickstart` so `ksvalidator` validates the kickstart (PR #19).
+
 ### Added
 
 - Aligned `zeroos-shell` desktop components (theme, panels, Spaces, layouts, `zeroos-gpu-status`,

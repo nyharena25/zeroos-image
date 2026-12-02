@@ -403,11 +403,14 @@ jobs:
   # Heavy, so it runs only after a signed push from main (pushes and manual runs), never on
   # pull requests or the daily schedule. The ISO is kept as an Actions artifact for 14 days;
   # it is not attached to releases, whose assets are capped at 2 GiB per file.
+  # Runs on ubuntu-22.04 (kernel 6.8) as a temporary workaround for osbuild/osbuild#2579:
+  # MountGuard / container-deploy fails with EPERM/EACCES on kernel 7.0 (used by ubuntu-26.04
+  # and ubuntu-24.04). Built with Docker BuildKit and loaded into image-builder-cli's own Podman.
   installer:
     name: Build installer ISO
     needs: build
     if: needs.build.outputs.digest != '' && github.event_name != 'schedule'
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     permissions:
       contents: read
@@ -432,17 +435,27 @@ jobs:
 
       - name: Build the installer environment
         run: |
-          sudo podman build \
+          set -euo pipefail
+          DOCKER_BUILDKIT=1 sudo docker build \
             --file installer/Containerfile \
             --build-arg "PAYLOAD_SOURCE=$IMAGE@$DIGEST" \
             --build-arg "PAYLOAD_TARGET=$IMAGE:$TAG" \
             --tag localhost/zeroos-installer:latest \
             .
+          sudo mkdir -p /var/lib/containers/storage
+          sudo docker save localhost/zeroos-installer:latest \
+            | sudo docker run --rm -i --privileged \
+                -v /var/lib/containers/storage:/var/lib/containers/storage \
+                --entrypoint podman \
+                ghcr.io/osbuild/image-builder-cli:v91.0.0@sha256:f33fa06204ab382eed24979bc99e880b221fbded5a369a0f40ded881d649d392 \
+                load
+          sudo docker rmi localhost/zeroos-installer:latest
+          sudo docker builder prune -af
 
       - name: Build the ISO (image-builder generic-iso)
         run: |
           mkdir -p output
-          sudo podman run --rm --privileged \
+          sudo docker run --rm --privileged \
             --security-opt label=type:unconfined_t \
             -v "$PWD/output:/output" \
             -v /var/lib/containers/storage:/var/lib/containers/storage \
