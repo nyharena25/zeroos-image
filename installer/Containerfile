@@ -8,9 +8,9 @@
 # SAFETY: Windows shares the laptop's disk. The kickstart (installer/zeroos.ks.in) carries no
 # storage commands, so Anaconda waits for the owner to partition by hand.
 
-# Fedora 45 bootc, pinned 2026-11-22 (version 45.20261121.0). Only the installer runs on it;
-# the installed system is the ZeroOS image.
-FROM quay.io/fedora/fedora-bootc:45@sha256:881c4dd0acb6cc416d5fd484582b79b110eed31e4c971b1fc7d2990be2b18970
+# Fedora 45 bootc, pinned 2026-12-02 (index digest; linux/amd64 2c9dbde8...). Only the
+# installer runs on it; the installed system is the ZeroOS image.
+FROM quay.io/fedora/fedora-bootc:45@sha256:68d6df97f53ddfbb2d6eb6a433b588a8f09919c486ccf62f651c7848b6f5e885
 
 # The image Anaconda installs, pinned by digest, and the reference the installed system
 # follows for updates. TODO(docs/os/03): use :stable once the smoke-tested promotion exists.
