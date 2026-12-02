@@ -12,7 +12,7 @@ Two workflows: `.github/workflows/build.yml` and `.github/workflows/track-base.y
 | `smoke` | `main` only, after `build` | Pulls the signed digest and runs `tests/smoke.sh` (step 1: container checks). Step 2, a VM boot, follows after V-IM12 | Blocks `promote` |
 | `scan` | `main` only, after `build` | Trivy on the signed digest; report kept 30 days as an artifact; fails on critical vulnerabilities that have a fix unless `ci/trivyignore` lists them | Blocks `promote` |
 | `promote` | `main` only, after `smoke` and `scan` | `skopeo copy` of the digest to `:stable` (tag only, no rebuild), verifies the signature on `stable`, then `ci/prune-images.sh --apply` keeps the newest 14 digests plus `stable` and `testing` with their signatures | — |
-| `installer` | `main` pushes and manual runs, after `build` | Builds the installer ISO (see `installer/`) | — |
+| `installer` | `main` pushes and manual runs, after `build` | Builds the installer ISO (see `installer/`), temporarily on `ubuntu-22.04` (kernel 6.8) via Docker BuildKit + `image-builder-cli`'s Podman for `osbuild/osbuild#2579` | — |
 
 ## `track-base.yml`
 
