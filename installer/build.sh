@@ -21,7 +21,7 @@ dnf -y install \
     anaconda anaconda-install-img-deps anaconda-dracut dracut-config-generic dracut-network \
     net-tools grub2-efi-x64-cdboot plymouth \
     default-fonts-core-sans default-fonts-other-sans google-noto-sans-cjk-fonts \
-    xorriso squashfs-tools isomd5sum jq mokutil \
+    xorriso squashfs-tools isomd5sum jq mokutil pykickstart \
     NetworkManager-wifi iwlwifi-mvm-firmware realtek-firmware
 dnf clean all
 
