@@ -7,6 +7,16 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Added
 
+- Aligned `zeroos-shell` desktop components (theme, panels, Spaces, layouts, `zeroos-gpu-status`,
+  `zeroos-krunner-zeroai`) installed at the commit pinned in `shell.ref` (`6bf1336`, PRs #8, #9,
+  #17; OS-185).
+- CI v2 pipeline (PRs #7, #10–#14, #16; OS-183, OS-184, OS-190): Aurora kernel tracking rule
+  (`track-base.yml`), container smoke tests (`tests/smoke.sh`), Trivy critical-fixable
+  vulnerability gate (`ci/trivyignore`), signed compact package-only SPDX SBOM and build
+  provenance attestations (`--tlog-upload=false`), `testing` → `stable` promotion, digest pruning
+  (keep 14), and real `cosign.pub`.
+- Rootful Podman (`podman.socket`, `podman-auto-update.timer`) disabled in `10-zeroos.preset`
+  alongside Docker, with commented `zeroos-backup` timer lines staged for P3 (PR #3; OS-121).
 - Image packages of docs/os/09 layer 1: gcc, clang, llvm, cmake, ninja-build, meson, gdb, git,
   git-lfs, gh, just, jq, ripgrep, TeX Live (scheme-medium), latexmk, hunspell-fr, hunspell-en,
   snapper, pam-u2f, tpm2-tss, restic (names checked against Fedora 45 in the base, V-32).
@@ -23,5 +33,7 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Changed
 
+- Laptop base updated to `aurora-dx-nvidia-open:stable` (kernel `7.3.4-300.fc45.x86_64`, PR #15),
+  and installer base repinned to current `fedora-bootc:45` digest (PR #18).
 - The signature-policy merge and the configuration check are shell with jq and yq instead of
   Python (OS-80); CI no longer installs PyYAML.
