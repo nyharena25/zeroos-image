@@ -57,9 +57,14 @@ gh run download <run-id> -R nyharena25/zeroos-image
 sha256sum -c zeroos-installer-*.iso.sha256
 ```
 
-The ISO stays small because it does not embed the image: the installer pulls the signed image
-from GHCR during the install (Ethernet or Wi-Fi needed). Its signature policy refuses an image
-that is not signed with this repository's key.
+The ISO carries the image itself (OS-129), so installing needs no network. Before building the
+installer, the job saves the signed image and its signature with `cosign save` into
+`installer-payload/` and names the image's entry `zeroos` in its `index.json`. In the installer,
+the kickstart's `%pre` checks that entry against the pinned digest and runs `cosign verify` with
+this repository's public key before anything is written; the image is then installed from
+`oci:/usr/lib/zeroos/payload:zeroos`. The key signature is checked offline; the
+transparency-log entry was checked online by the job before the ISO was built. The ISO is about
+the size of the image plus 2 GiB.
 
 ### Partitioning beside Windows
 
@@ -79,9 +84,26 @@ the signed kernel modules load under Secure Boot.
 Fallback if the installer cannot make this layout: `bootc install to-filesystem` from a live USB
 onto partitions made beforehand (also covered by V-39).
 
+### After the first boot
+
+Run `sudo zeroos-postinstall` once (not yet installed in the image). It creates the Btrfs
+subvolumes and their `/etc/fstab` lines, configures snapper, then enrols TPM2 + PIN and a
+recovery key and writes the LUKS header backup to a USB stick. Usage, the steps in order and
+recovery: [`tools/zeroos-postinstall/README.md`](tools/zeroos-postinstall/README.md).
+
 ### Build the installer locally
 
-This pulls Fedora 45 bootc and the image-builder container (a few GiB):
+This pulls Fedora 45 bootc, the image-builder container and the signed image (about 8 GiB in
+all). Save the payload first, with the same digest as `PAYLOAD_SOURCE`:
+
+```bash
+cosign save --dir installer-payload ghcr.io/nyharena25/zeroos@sha256:<digest>
+```
+
+```bash
+jq --arg d sha256:<digest> '(.manifests[] | select(.digest == $d)).annotations["org.opencontainers.image.ref.name"] = "zeroos"' installer-payload/index.json > index.json.new && mv index.json.new installer-payload/index.json
+```
+
 
 ```bash
 sudo podman build -f installer/Containerfile --build-arg PAYLOAD_SOURCE=ghcr.io/nyharena25/zeroos@sha256:<digest> -t localhost/zeroos-installer .

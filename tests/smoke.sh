@@ -32,6 +32,9 @@ check "kernel options (zeroos-kconfig-check on the image's kernel)" in_image '
 
 check "zeroos-health runs" in_image '/usr/libexec/zeroos/zeroos-health --version'
 
+check "zeroos-postinstall runs and refuses to change anything without root" \
+    bash -c "podman run --rm --network none --user 65534:65534 '$image' /usr/bin/zeroos-postinstall --version >/dev/null && { podman run --rm --network none --user 65534:65534 '$image' /usr/bin/zeroos-postinstall --subvolumes-only; test \$? -eq 2; }"
+
 check "zeroos-health privileged refuses a non-root user" \
     bash -c "podman run --rm --network none --user 65534:65534 '$image' /usr/libexec/zeroos/zeroos-health privileged; test \$? -eq 2"
 
@@ -67,17 +70,35 @@ check "ZeroOS theme installed and named as the default look-and-feel" in_image '
     test -f /usr/share/icons/hicolor/scalable/apps/zeroai-logo.svg
     grep -qx "LookAndFeelPackage=org.zeroos.desktop" /etc/xdg/kdeglobals'
 
+check "ZeroOS themes, decorations, defaults, QML module and generators installed" in_image '
+    for t in ZeroOSCarbon ZeroOSLight ZeroOSNord ZeroOSViolet; do
+        test -f "/usr/share/color-schemes/$t.colors"
+        test -f "/usr/share/plasma/desktoptheme/$t/metadata.json"
+        test -d "/usr/share/aurorae/themes/$t"
+    done
+    for l in carbon light nord violet; do test -f "/usr/share/plasma/look-and-feel/org.zeroos.$l/metadata.json"; done
+    test -f /etc/xdg/kglobalshortcutsrc
+    grep -qx "PopupPosition=BottomCenter" /etc/xdg/plasmanotifyrc
+    grep -qx "\[Applications\]\[org.kde.klipper\]" /etc/xdg/plasmanotifyrc
+    grep -qx "module org.zeroos.files" /usr/lib64/qt6/qml/org/zeroos/files/qmldir
+    ! ldd /usr/lib64/qt6/qml/org/zeroos/files/libzeroosfiles.so | grep -q "not found"
+    test -x /usr/libexec/zeroos/zeroos-gen
+    ! rpm -q qt6-qtbase-devel'
+
 check "ZeroOS plasmoids and KWin layout script installed" in_image '
-    for p in org.zeroos.zeroai org.zeroos.resources org.zeroos.spaces org.zeroos.layoutengine org.zeroos.spine; do
+    for p in org.zeroos.zeroai org.zeroos.resources org.zeroos.spaces org.zeroos.layoutengine org.zeroos.spine \
+        org.zeroos.themeswitch org.zeroos.dock org.zeroos.today org.zeroos.controlcenter \
+        org.zeroos.overview org.zeroos.spacedesk; do
         jq -e ".KPlugin.Id == \"$p\"" "/usr/share/plasma/plasmoids/$p/metadata.json" > /dev/null
     done
     jq -e ".KPlugin.EnabledByDefault == true" /usr/share/kwin/scripts/org.zeroos.layouts/metadata.json > /dev/null
     ! grep -rqE "executable|plasma5support|dbus-send" /usr/share/plasma/plasmoids/org.zeroos.*/contents'
 
-check "Spaces defaults: five named desktops and the starting rules" in_image '
-    grep -qx "Number=5" /etc/xdg/kwinrc
+check "Spaces defaults: six named desktops (OS-245) and the starting rules" in_image '
+    grep -qx "Number=6" /etc/xdg/kwinrc
     grep -qx "Name_1=Home" /etc/xdg/kwinrc
     grep -qx "Name_5=Personal" /etc/xdg/kwinrc
+    grep -qx "Name_6=Cloud" /etc/xdg/kwinrc
     grep -qx "count=4" /etc/xdg/kwinrulesrc'
 
 check "shell Rust services, units and activation files" in_image '

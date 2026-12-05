@@ -433,6 +433,20 @@ jobs:
       - name: Verify the payload signature
         run: cosign verify --key cosign.pub "$IMAGE@$DIGEST" > /dev/null
 
+      # OS-129: the ISO carries the image, so installing needs no network. `cosign save` writes
+      # the image and its signature as an OCI layout; the image's entry is named `zeroos` so
+      # the kickstart can install it as oci:/usr/lib/zeroos/payload:zeroos.
+      - name: Save the signed payload for the ISO
+        run: |
+          set -euo pipefail
+          cosign save --dir installer-payload "$IMAGE@$DIGEST"
+          jq --arg d "$DIGEST" '(.manifests[] | select(.digest == $d)).annotations["org.opencontainers.image.ref.name"] = "zeroos"' \
+            installer-payload/index.json > index.json.new
+          mv index.json.new installer-payload/index.json
+          jq -e --arg d "$DIGEST" '[.manifests[] | select(.digest == $d)] | length == 1' installer-payload/index.json > /dev/null
+          cosign verify --key cosign.pub --insecure-ignore-tlog=true --local-image installer-payload > /dev/null
+          du -sh installer-payload
+
       - name: Build the installer environment
         run: |
           set -euo pipefail
@@ -451,6 +465,7 @@ jobs:
                 load
           sudo docker rmi localhost/zeroos-installer:latest
           sudo docker builder prune -af
+          rm -rf installer-payload
 
       - name: Build the ISO (image-builder generic-iso)
         run: |
@@ -488,7 +503,7 @@ jobs:
             echo "### Installer ISO"
             echo "- File: \`$name\` ($((size / 1048576)) MiB), Actions artifact kept 14 days"
             echo "- SHA-256: \`$(cut -d' ' -f1 "$RUNNER_TEMP/$name.sha256")\`"
-            echo "- Installs \`$IMAGE@$DIGEST\`, then follows \`$IMAGE:$TAG\`"
+            echo "- Installs \`$IMAGE@$DIGEST\` from the ISO itself (no network, OS-129), then follows \`$IMAGE:$TAG\`"
             echo "- Interactive: Anaconda stops at Installation Destination; see the README before using it (V-39 first)"
           } >> "$GITHUB_STEP_SUMMARY"
 

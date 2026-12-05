@@ -20,6 +20,9 @@ RUN cargo build --release --locked
 COPY tools/zeroos-health /src/zeroos-health
 WORKDIR /src/zeroos-health
 RUN cargo build --release --locked
+COPY tools/zeroos-postinstall /src/zeroos-postinstall
+WORKDIR /src/zeroos-postinstall
+RUN cargo build --release --locked
 # The Rust services of zeroos-shell (OS-185), from the commit in shell.ref, with their own pinned
 # toolchain; build_files/install-shell.sh copies the binaries.
 # hadolint ignore=DL3022
@@ -29,6 +32,10 @@ RUN cargo build --release --locked
 # hadolint ignore=DL3022
 COPY --from=shell krunner /src/zeroos-krunner-zeroai
 WORKDIR /src/zeroos-krunner-zeroai
+RUN cargo build --release --locked
+# hadolint ignore=DL3022
+COPY --from=shell tools/zeroos-gen /src/zeroos-gen
+WORKDIR /src/zeroos-gen
 RUN cargo build --release --locked
 
 # Base (OS-01): Aurora-DX nvidia-open, pinned by digest; its kernel is never replaced (OS-02).
@@ -51,6 +58,14 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh
 
+# The compiled QML module org.zeroos.files (zeroos-files.md), built against the base's own Qt and
+# KDE Frameworks; its build packages are removed in the same step.
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=shell,source=/,target=/shell \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    --mount=type=tmpfs,dst=/tmp \
+    /ctx/build-qml-modules.sh /shell
 # zeroos-shell (OS-185): every aligned component, listed by name in build_files/install-shell.sh,
 # from the build context `shell` (zeroos-shell at the commit in shell.ref; ci/fetch-shell.sh, `just
 # build` and CI pass it) and the Rust services built in the tools stage. /etc/xdg/kdeglobals
@@ -65,4 +80,6 @@ COPY --from=tools /src/zeroos-kconfig-check/target/release/zeroos-kconfig-check 
 # zeroos-health (OS-182): its units, system user and /run/zeroos come from system_files.
 COPY --from=tools /src/zeroos-health/target/release/zeroos-health /usr/libexec/zeroos/zeroos-health
 
+# zeroos-postinstall (OS-129, OS-191): run once by the owner after the first boot; no unit runs it.
+COPY --from=tools /src/zeroos-postinstall/target/release/zeroos-postinstall /usr/bin/zeroos-postinstall
 RUN bootc container lint

@@ -9,3 +9,6 @@ __pycache__/
 
 # Rust build output (tools/*)
 target/
+
+# The installer's embedded payload, written by `cosign save` before an ISO build (OS-129)
+installer-payload/

@@ -11,11 +11,21 @@ if [[ "$PAYLOAD_SOURCE" != *@sha256:* ]]; then
     echo "PAYLOAD_SOURCE must be pinned by digest: $PAYLOAD_SOURCE" >&2
     exit 1
 fi
+# The embedded payload (OS-129): the signed image and its signature, saved by `cosign save` into
+# installer-payload/ of the build context (CI does it; see installer/README section in the
+# repository README). Its image entry is named `zeroos` in index.json.
+payload_src=/ctx/installer-payload
+if ! jq -e --arg d "${PAYLOAD_SOURCE##*@}" \
+    '.manifests[] | select(.digest == $d and .annotations["org.opencontainers.image.ref.name"] == "zeroos")' \
+    "$payload_src/index.json" > /dev/null; then
+    echo "installer-payload/ does not hold $PAYLOAD_SOURCE named zeroos (run cosign save first)" >&2
+    exit 1
+fi
 
 ### Installer and ISO tooling ##########################################################
-# mokutil queues the MOK enrolment (kickstart %post); NetworkManager-wifi and the firmware
-# packages are for the laptop's Wi-Fi (iwlwifi) and Ethernet (r8169), since the payload is
-# pulled from the registry during the install.
+# mokutil queues the MOK enrolment (kickstart %post). The payload is embedded (OS-129), so the
+# install needs no network; NetworkManager-wifi and the firmware packages (iwlwifi, r8169) stay
+# so the installer can still reach a network for the clock and for the owner's own use.
 # TODO(V-39): check that Wi-Fi and Ethernet come up in the installer on the laptop.
 dnf -y install \
     anaconda anaconda-install-img-deps anaconda-dracut dracut-config-generic dracut-network \
@@ -27,6 +37,19 @@ dnf clean all
 
 mkdir -p /boot/efi
 cp -ra /usr/lib/efi/*/*/EFI /boot/efi
+
+### Embedded payload and its offline signature check (OS-129) ##########################
+# cosign has no Fedora 45 package: the upstream release CI uses, pinned and checked by SHA-256.
+COSIGN_VERSION=v3.1.4
+COSIGN_SHA256=424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/cosign \
+    "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+echo "${COSIGN_SHA256}  /tmp/cosign" | sha256sum -c -
+install -m 0755 /tmp/cosign /usr/bin/cosign
+rm -f /tmp/cosign
+mkdir -p /usr/lib/zeroos
+cp -a "$payload_src" /usr/lib/zeroos/payload
+echo "${PAYLOAD_SOURCE##*@}" > /usr/lib/zeroos/payload.digest
 
 ### ISO boot menu ######################################################################
 install -D -m 0644 /ctx/installer/iso.yaml /usr/lib/image-builder/bootc/iso.yaml
