@@ -7,6 +7,8 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Fixed
 
+- Offline installer: the `%pre` signature check verifies a copy of the payload layout without the
+  image's layers, so it no longer runs out of memory in a 4 GiB installer (V-IM75).
 - Installer ISO CI job (`Build installer ISO`) now runs on `ubuntu-22.04` (kernel `6.8`) using
   Docker BuildKit and `image-builder-cli`'s own Podman as a temporary workaround for
   `osbuild/osbuild#2579` on kernel `7.0`.
