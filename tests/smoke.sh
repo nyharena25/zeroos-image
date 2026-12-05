@@ -32,6 +32,9 @@ check "kernel options (zeroos-kconfig-check on the image's kernel)" in_image '
 
 check "zeroos-health runs" in_image '/usr/libexec/zeroos/zeroos-health --version'
 
+check "zeroos-postinstall runs and refuses to change anything without root" \
+    bash -c "podman run --rm --network none --user 65534:65534 '$image' /usr/bin/zeroos-postinstall --version >/dev/null && { podman run --rm --network none --user 65534:65534 '$image' /usr/bin/zeroos-postinstall --subvolumes-only; test \$? -eq 2; }"
+
 check "zeroos-health privileged refuses a non-root user" \
     bash -c "podman run --rm --network none --user 65534:65534 '$image' /usr/libexec/zeroos/zeroos-health privileged; test \$? -eq 2"
 

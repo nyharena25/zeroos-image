@@ -1,0 +1,24 @@
+# zeroos-postinstall: post-install storage layout and encryption hardening (design:
+# ../ZeroOS/docs/os/components/zeroos-postinstall.md, version 1, OS-191; Rust per OS-79).
+[package]
+name = "zeroos-postinstall"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/nyharena25/zeroos-image"
+description = "Creates the ZeroOS Btrfs subvolumes and walks the owner through TPM2 + PIN, recovery key and LUKS header backup"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustix = { version = "1", features = ["fs", "process", "termios"] }
+
+# AGENTS.md section 11.2: no public item without a documentation comment.
+[lints.rust]
+missing_docs = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

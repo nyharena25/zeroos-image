@@ -20,6 +20,9 @@ RUN cargo build --release --locked
 COPY tools/zeroos-health /src/zeroos-health
 WORKDIR /src/zeroos-health
 RUN cargo build --release --locked
+COPY tools/zeroos-postinstall /src/zeroos-postinstall
+WORKDIR /src/zeroos-postinstall
+RUN cargo build --release --locked
 # The Rust services of zeroos-shell (OS-185), from the commit in shell.ref, with their own pinned
 # toolchain; build_files/install-shell.sh copies the binaries.
 # hadolint ignore=DL3022
@@ -77,4 +80,6 @@ COPY --from=tools /src/zeroos-kconfig-check/target/release/zeroos-kconfig-check 
 # zeroos-health (OS-182): its units, system user and /run/zeroos come from system_files.
 COPY --from=tools /src/zeroos-health/target/release/zeroos-health /usr/libexec/zeroos/zeroos-health
 
+# zeroos-postinstall (OS-129, OS-191): run once by the owner after the first boot; no unit runs it.
+COPY --from=tools /src/zeroos-postinstall/target/release/zeroos-postinstall /usr/bin/zeroos-postinstall
 RUN bootc container lint

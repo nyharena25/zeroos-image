@@ -84,6 +84,13 @@ the signed kernel modules load under Secure Boot.
 Fallback if the installer cannot make this layout: `bootc install to-filesystem` from a live USB
 onto partitions made beforehand (also covered by V-39).
 
+### After the first boot
+
+Run `sudo zeroos-postinstall` once (not yet installed in the image). It creates the Btrfs
+subvolumes and their `/etc/fstab` lines, configures snapper, then enrols TPM2 + PIN and a
+recovery key and writes the LUKS header backup to a USB stick. Usage, the steps in order and
+recovery: [`tools/zeroos-postinstall/README.md`](tools/zeroos-postinstall/README.md).
+
 ### Build the installer locally
 
 This pulls Fedora 45 bootc, the image-builder container and the signed image (about 8 GiB in

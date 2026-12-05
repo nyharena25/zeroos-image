@@ -21,6 +21,12 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 - Offline installer (OS-129): the ISO embeds the signed image saved by `cosign save`, checks its
   signature with the ZeroOS key in the kickstart's `%pre`, and installs it from
   `oci:/usr/lib/zeroos/payload:zeroos`, so the install needs no network.
+- `zeroos-postinstall` (`tools/zeroos-postinstall/`, OS-129, design version 1 approved by
+  OS-191): the post-install CLI that creates the six Btrfs subvolumes of docs/os/04 plus a
+  per-user `.cache` subvolume, appends their `/etc/fstab` block, configures snapper for `home`,
+  and walks the owner through firmware/MOK readiness, TPM2 + PIN, recovery key and the offline
+  LUKS header backup. `--check`, `--dry-run`, `--subvolumes-only`. Installed as
+  `/usr/bin/zeroos-postinstall`.
 - Aligned `zeroos-shell` desktop components (theme, panels, Spaces, layouts, `zeroos-gpu-status`,
   `zeroos-krunner-zeroai`) installed at the commit pinned in `shell.ref` (`6bf1336`, PRs #8, #9,
   #17; OS-185).
