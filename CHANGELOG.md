@@ -18,6 +18,9 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
   Violet with their Aurorae decorations), the theme switcher, dock, Today, Control Center,
   overview and spacedesk plasmoids, the Spaces shortcut and notification defaults, the compiled
   `org.zeroos.files` QML module, and `zeroos-gen` (OS-223 to OS-232, OS-237, OS-256).
+- Offline installer (OS-129): the ISO embeds the signed image saved by `cosign save`, checks its
+  signature with the ZeroOS key in the kickstart's `%pre`, and installs it from
+  `oci:/usr/lib/zeroos/payload:zeroos`, so the install needs no network.
 - Aligned `zeroos-shell` desktop components (theme, panels, Spaces, layouts, `zeroos-gpu-status`,
   `zeroos-krunner-zeroai`) installed at the commit pinned in `shell.ref` (`6bf1336`, PRs #8, #9,
   #17; OS-185).

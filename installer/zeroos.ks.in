@@ -9,10 +9,30 @@
 # partitioning here: it would have to name its target partitions explicitly and never clear
 # the disk (V-39). ci/check-configs.sh and installer/build.sh fail if a storage command appears.
 
-# Payload: the signed ZeroOS image, pinned by digest. The installer's signature policy
-# (installer/build.sh) makes the pull fail unless the image is signed with the ZeroOS key.
-# The installed system follows the target reference for updates.
-bootc --source-imgref=registry:@PAYLOAD_SOURCE@ --target-imgref=@PAYLOAD_TARGET@
+# Payload (OS-129): the signed ZeroOS image, pinned by digest and embedded in the ISO at
+# /usr/lib/zeroos/payload (an OCI layout written by `cosign save`), so the install needs no
+# network. %pre checks its signature with the ZeroOS public key before anything is written:
+# the key signature offline, while the transparency-log proof was checked online by CI before
+# the ISO was built. The installed system follows the target reference for updates.
+bootc --source-imgref=oci:/usr/lib/zeroos/payload:zeroos --target-imgref=@PAYLOAD_TARGET@
+
+%pre --erroronfail --interpreter=/usr/bin/bash
+set -euo pipefail
+expected=$(cat /usr/lib/zeroos/payload.digest)
+if [[ "@PAYLOAD_SOURCE@" != *"@$expected" ]]; then
+    echo "The embedded payload is not the pinned image @PAYLOAD_SOURCE@." >&2
+    exit 1
+fi
+named=$(jq -r '.manifests[] | select(.annotations["org.opencontainers.image.ref.name"] == "zeroos") | .digest' \
+    /usr/lib/zeroos/payload/index.json)
+if [[ "$named" != "$expected" ]]; then
+    echo "The embedded image ($named) is not the signed digest ($expected)." >&2
+    exit 1
+fi
+cosign verify --key /etc/pki/containers/zeroos-cosign.pub --insecure-ignore-tlog=true \
+    --local-image /usr/lib/zeroos/payload > /dev/null
+echo "Embedded ZeroOS image $expected: signature verified with the ZeroOS key."
+%end
 
 # Queue Universal Blue's kernel and NVIDIA module certificate for MOK enrolment (docs/os/02,
 # 04), as Aurora's own installer does. On the next boot shim's MokManager asks to enrol it:
