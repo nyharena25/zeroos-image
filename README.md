@@ -61,7 +61,9 @@ The ISO carries the image itself (OS-129), so installing needs no network. Befor
 installer, the job saves the signed image and its signature with `cosign save` into
 `installer-payload/` and names the image's entry `zeroos` in its `index.json`. In the installer,
 the kickstart's `%pre` checks that entry against the pinned digest and runs `cosign verify` with
-this repository's public key before anything is written; the image is then installed from
+this repository's public key before anything is written. It verifies a copy of the layout without
+the image's layers (`installer/make-sig-layout.sh`, a few KiB), because cosign reads the layout it
+verifies and the full one needed more memory than a 4 GiB installer has; the image is then installed from
 `oci:/usr/lib/zeroos/payload:zeroos`. The key signature is checked offline; the
 transparency-log entry was checked online by the job before the ISO was built. The ISO is about
 the size of the image plus 2 GiB.
