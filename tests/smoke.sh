@@ -94,10 +94,11 @@ check "ZeroOS plasmoids and KWin layout script installed" in_image '
     jq -e ".KPlugin.EnabledByDefault == true" /usr/share/kwin/scripts/org.zeroos.layouts/metadata.json > /dev/null
     ! grep -rqE "executable|plasma5support|dbus-send" /usr/share/plasma/plasmoids/org.zeroos.*/contents'
 
-check "Spaces defaults: five named desktops and the starting rules" in_image '
-    grep -qx "Number=5" /etc/xdg/kwinrc
+check "Spaces defaults: six named desktops (OS-245) and the starting rules" in_image '
+    grep -qx "Number=6" /etc/xdg/kwinrc
     grep -qx "Name_1=Home" /etc/xdg/kwinrc
     grep -qx "Name_5=Personal" /etc/xdg/kwinrc
+    grep -qx "Name_6=Cloud" /etc/xdg/kwinrc
     grep -qx "count=4" /etc/xdg/kwinrulesrc'
 
 check "shell Rust services, units and activation files" in_image '
