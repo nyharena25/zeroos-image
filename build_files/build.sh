@@ -28,6 +28,9 @@ dnf -y install \
     texlive-scheme-medium latexmk \
     hunspell-fr hunspell-en \
     snapper pam-u2f tpm2-tss restic
+# Runtime parts of the shell (OS-185): Qt Quick 3D for Zero's stage on Home (OS-255), LayerShellQt
+# for the overview (OS-231), KCalendarCore for the org.zeroos.files module (OS-237).
+dnf -y install qt6-qtquick3d layer-shell-qt kf6-kcalendarcore
 # Pandoc has no Fedora 45 package (nothing provides /usr/bin/pandoc; checked in the base on
 # 2026-11-30): the upstream static release, pinned and checked by SHA-256 (OS-180). Typst is not
 # in the image: mise installs it per project in the user layer (OS-180, docs/os/09).

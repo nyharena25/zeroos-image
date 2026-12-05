@@ -30,6 +30,10 @@ RUN cargo build --release --locked
 COPY --from=shell krunner /src/zeroos-krunner-zeroai
 WORKDIR /src/zeroos-krunner-zeroai
 RUN cargo build --release --locked
+# hadolint ignore=DL3022
+COPY --from=shell tools/zeroos-gen /src/zeroos-gen
+WORKDIR /src/zeroos-gen
+RUN cargo build --release --locked
 
 # Base (OS-01): Aurora-DX nvidia-open, pinned by digest; its kernel is never replaced (OS-02).
 # Tracking rule (OS-03, docs/os/02): build from `stable` unless its kernel branch is end-of-life
@@ -51,6 +55,14 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh
 
+# The compiled QML module org.zeroos.files (zeroos-files.md), built against the base's own Qt and
+# KDE Frameworks; its build packages are removed in the same step.
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=shell,source=/,target=/shell \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    --mount=type=tmpfs,dst=/tmp \
+    /ctx/build-qml-modules.sh /shell
 # zeroos-shell (OS-185): every aligned component, listed by name in build_files/install-shell.sh,
 # from the build context `shell` (zeroos-shell at the commit in shell.ref; ci/fetch-shell.sh, `just
 # build` and CI pass it) and the Rust services built in the tools stage. /etc/xdg/kdeglobals

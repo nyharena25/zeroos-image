@@ -67,8 +67,24 @@ check "ZeroOS theme installed and named as the default look-and-feel" in_image '
     test -f /usr/share/icons/hicolor/scalable/apps/zeroai-logo.svg
     grep -qx "LookAndFeelPackage=org.zeroos.desktop" /etc/xdg/kdeglobals'
 
+check "ZeroOS themes, decorations, defaults, QML module and generators installed" in_image '
+    for t in ZeroOSCarbon ZeroOSLight ZeroOSNord ZeroOSViolet; do
+        test -f "/usr/share/color-schemes/$t.colors"
+        test -f "/usr/share/plasma/desktoptheme/$t/metadata.json"
+        test -d "/usr/share/aurorae/themes/$t"
+    done
+    for l in carbon light nord violet; do test -f "/usr/share/plasma/look-and-feel/org.zeroos.$l/metadata.json"; done
+    test -f /etc/xdg/kglobalshortcutsrc
+    test -f /etc/xdg/plasmanotifyrc
+    grep -qx "module org.zeroos.files" /usr/lib64/qt6/qml/org/zeroos/files/qmldir
+    ! ldd /usr/lib64/qt6/qml/org/zeroos/files/libzeroosfiles.so | grep -q "not found"
+    test -x /usr/libexec/zeroos/zeroos-gen
+    ! rpm -q qt6-qtbase-devel'
+
 check "ZeroOS plasmoids and KWin layout script installed" in_image '
-    for p in org.zeroos.zeroai org.zeroos.resources org.zeroos.spaces org.zeroos.layoutengine org.zeroos.spine; do
+    for p in org.zeroos.zeroai org.zeroos.resources org.zeroos.spaces org.zeroos.layoutengine org.zeroos.spine \
+        org.zeroos.themeswitch org.zeroos.dock org.zeroos.today org.zeroos.controlcenter \
+        org.zeroos.overview org.zeroos.spacedesk; do
         jq -e ".KPlugin.Id == \"$p\"" "/usr/share/plasma/plasmoids/$p/metadata.json" > /dev/null
     done
     jq -e ".KPlugin.EnabledByDefault == true" /usr/share/kwin/scripts/org.zeroos.layouts/metadata.json > /dev/null

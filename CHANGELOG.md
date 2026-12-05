@@ -14,6 +14,10 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Added
 
+- The rest of the shell at `zeroos-shell` `cf27a17`: theme version 2 (Carbon, Light, Nord,
+  Violet with their Aurorae decorations), the theme switcher, dock, Today, Control Center,
+  overview and spacedesk plasmoids, the Spaces shortcut and notification defaults, the compiled
+  `org.zeroos.files` QML module, and `zeroos-gen` (OS-223 to OS-232, OS-237, OS-256).
 - Aligned `zeroos-shell` desktop components (theme, panels, Spaces, layouts, `zeroos-gpu-status`,
   `zeroos-krunner-zeroai`) installed at the commit pinned in `shell.ref` (`6bf1336`, PRs #8, #9,
   #17; OS-185).
