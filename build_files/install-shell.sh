@@ -26,17 +26,25 @@ copy_tree() {
   cp -r "$1" "$2"
 }
 
-# Spaces defaults (zeroos-spaces.md, OS-66, OS-199, OS-254): KWin, window rules, the Spaces'
-# shortcuts and notification placement. The base ships none of these files today; if it ever does,
-# stop so that a merge is decided instead of overwriting the base's settings.
-xdg_defaults=(kwinrc kwinrulesrc kglobalshortcutsrc plasmanotifyrc)
-for name in "${xdg_defaults[@]}"; do
+# Spaces defaults (zeroos-spaces.md, OS-66, OS-199, OS-254): KWin, window rules and the Spaces'
+# shortcuts are copied as they are; the base ships none of them today, and if it ever does the
+# build stops so that a merge is decided instead of overwriting the base's settings.
+# plasmanotifyrc is different: Plasma itself ships /etc/xdg/plasmanotifyrc (per-application
+# history defaults, checked on the pinned base on 2026-12-05), and ZeroOS only adds the popup
+# position in its own [Notifications] group, so that group is appended to the base's file. The
+# build stops if the base ever sets [Notifications] itself.
+xdg_copied=(kwinrc kwinrulesrc kglobalshortcutsrc)
+for name in "${xdg_copied[@]}"; do
   f=/etc/xdg/$name
   if [[ -e "$f" ]]; then
     echo "install-shell: the base image now ships $f; decide how to merge the Spaces defaults" >&2
     exit 1
   fi
 done
+if [[ -e /etc/xdg/plasmanotifyrc ]] && grep -qx '\[Notifications\]' /etc/xdg/plasmanotifyrc; then
+  echo "install-shell: the base's /etc/xdg/plasmanotifyrc now sets [Notifications]; decide how to merge" >&2
+  exit 1
+fi
 
 # Theme version 2 (zeroos-theme.md section 17, OS-72, OS-223): the version 1 names (ZeroOS,
 # org.zeroos.desktop, kept as the Carbon Dusk alias) and the four themes, each with its colour
@@ -76,9 +84,14 @@ done
 copy_tree "$shell/kwin/scripts/org.zeroos.layouts" "$share/kwin/scripts/org.zeroos.layouts"
 
 # Spaces (zeroos-spaces.md).
-for name in "${xdg_defaults[@]}"; do
+for name in "${xdg_copied[@]}"; do
   install -Dm644 "$shell/spaces/$name" "/etc/xdg/$name"
 done
+if [[ -e /etc/xdg/plasmanotifyrc ]]; then
+  { echo; cat "$shell/spaces/plasmanotifyrc"; } >>/etc/xdg/plasmanotifyrc
+else
+  install -Dm644 "$shell/spaces/plasmanotifyrc" /etc/xdg/plasmanotifyrc
+fi
 
 # ZeroAI KRunner runner (zeroos-krunner-zeroai.md) and the GPU helper (zeroos-status-bar.md):
 # binaries from the tools stage, sandboxed user units and D-Bus activation files.

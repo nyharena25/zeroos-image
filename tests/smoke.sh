@@ -78,7 +78,8 @@ check "ZeroOS themes, decorations, defaults, QML module and generators installed
     done
     for l in carbon light nord violet; do test -f "/usr/share/plasma/look-and-feel/org.zeroos.$l/metadata.json"; done
     test -f /etc/xdg/kglobalshortcutsrc
-    test -f /etc/xdg/plasmanotifyrc
+    grep -qx "PopupPosition=BottomCenter" /etc/xdg/plasmanotifyrc
+    grep -qx "\[Applications\]\[org.kde.klipper\]" /etc/xdg/plasmanotifyrc
     grep -qx "module org.zeroos.files" /usr/lib64/qt6/qml/org/zeroos/files/qmldir
     ! ldd /usr/lib64/qt6/qml/org/zeroos/files/libzeroosfiles.so | grep -q "not found"
     test -x /usr/libexec/zeroos/zeroos-gen
