@@ -48,7 +48,7 @@ Only one option may be given at a time.
 | 1 | A step is still open: reboot pending, TPM2 missing, firmware not confirmed, or the checklist is incomplete |
 | 2 | Error: not root, `/var` not Btrfs on LUKS2, a copy failed, a backup path refused and abandoned, a corrupt marker. Nothing unsafe was done |
 
-Without root, `--check` cannot run `btrfs subvolume list` or `cryptsetup luksDump`. It uses the
+Without root, `--check` cannot run `btrfs subvolume list` or `cryptsetup luksDump --dump-json-metadata`. It uses the
 marker's last recorded values for those items and says so on each line.
 
 ## After the install: the steps in order
@@ -219,7 +219,7 @@ enrolment plan, the marker schema, the backup-path guard, `--check`, and that `-
 makes no write and runs no changing command.
 
 The end-to-end test V-IM76 runs on the VM install of V-IM75, never on the laptop first: run the
-tool, reboot, inspect `findmnt`, `snapper list`, `cryptsetup luksDump`, run it again and check
+tool, reboot, inspect `findmnt`, `snapper list`, `cryptsetup luksDump --dump-json-metadata`, run it again and check
 that nothing changes. V-IM84 tries `/var/tmp` and `/tmp` as backup paths.
 
 ### How the code is laid out

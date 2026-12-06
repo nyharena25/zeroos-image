@@ -7,6 +7,9 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Fixed
 
+- `zeroos-postinstall` reads the LUKS tokens from `cryptsetup luksDump --dump-json-metadata`:
+  cryptsetup 2.8 prints every token after the first `systemd-tpm2` one on stderr, so a re-run
+  did not see the recovery key and offered to enrol another (VM install, V-IM83).
 - Offline installer: the `%pre` signature check verifies a copy of the payload layout without the
   image's layers, so it no longer runs out of memory in a 4 GiB installer (V-IM75).
 - Installer ISO CI job (`Build installer ISO`) now runs on `ubuntu-22.04` (kernel `6.8`) using
