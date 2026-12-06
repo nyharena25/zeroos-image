@@ -79,6 +79,13 @@ Anaconda stops at **Installation Destination**. Choose custom partitioning, then
 - in that free space, create a new 1 GiB EFI System Partition mounted at `/boot/efi`, a 1 GiB
   ext4 `/boot`, and the rest as Btrfs on LUKS2 (encrypted) for `/`.
 
+The bootloader belongs on the new ZeroOS EFI partition. bootupd installs it on the disk's first
+EFI partition (Windows'), so the kickstart snapshots every existing EFI partition before the
+install and, at the end, moves shim and GRUB to the ZeroOS EFI partition, creates a "ZeroOS"
+firmware entry for it and restores Windows' partition exactly (`zeroos-esp-guard` in
+`installer/zeroos.ks.in`). Its messages are in `/var/log/anaconda/ks-script-*.log` on the
+installed system.
+
 After the install, the first reboot opens shim's MokManager: choose **Enroll MOK** and type the
 password `universalblue` (Universal Blue's published enrolment password, not a secret) so that
 the signed kernel modules load under Secure Boot.
