@@ -56,6 +56,19 @@ rm -rf /run/dnf /var/lib/dnf/repos
 /ctx/merge-containers-policy.sh /ctx/containers-policy-zeroos.json \
     /etc/containers/policy.json /usr/share/containers/policy.json
 
+### Unit defaults from 10-zeroos.preset, applied in the image (docs/os/03) ###############
+# systemd applies presets only on a first boot (ConditionFirstBoot), and an Anaconda bootc install
+# writes /etc/machine-id, so that never happens: the units keep the state of the image's own /etc,
+# where Aurora enables docker.socket and podman.socket (VM install of 2026-12-06, V-IM03). So the
+# preset is applied here, to every unit it names that the image has.
+grep -E '^(enable|disable) ' /usr/lib/systemd/system-preset/10-zeroos.preset | while read -r _ unit; do
+    if [[ -n "$(systemctl list-unit-files --no-legend "$unit")" ]]; then
+        systemctl preset "$unit"
+    else
+        echo "10-zeroos.preset names $unit, which the image does not have; skipped"
+    fi
+done
+
 ### Telemetry (docs/os/06, OS-23) #####################################################
 # The preset also disables the timer; masking keeps it off even if something enables it.
 if [[ -e /usr/lib/systemd/system/rpm-ostree-countme.timer ]]; then
