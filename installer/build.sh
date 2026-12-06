@@ -50,6 +50,9 @@ rm -f /tmp/cosign
 mkdir -p /usr/lib/zeroos
 cp -a "$payload_src" /usr/lib/zeroos/payload
 echo "${PAYLOAD_SOURCE##*@}" > /usr/lib/zeroos/payload.digest
+# The signature check in %pre reads a copy without the image's layers (a few KiB): cosign verify
+# on the full layout was killed for lack of memory in a 4 GiB installer (V-IM75, 2026-12-06).
+/ctx/installer/make-sig-layout.sh /usr/lib/zeroos/payload /usr/lib/zeroos/payload-sig
 
 ### ISO boot menu ######################################################################
 install -D -m 0644 /ctx/installer/iso.yaml /usr/lib/image-builder/bootc/iso.yaml

@@ -29,8 +29,17 @@ if [[ "$named" != "$expected" ]]; then
     echo "The embedded image ($named) is not the signed digest ($expected)." >&2
     exit 1
 fi
+# The signature is checked on payload-sig, a copy of the layout without the image's layers, so
+# the check needs little memory; it holds the same image manifest, whose digest names every layer,
+# and bootc checks each layer against that manifest when it installs from the full layout.
+sig_image=$(jq -r '.manifests[] | select(.annotations.kind == "dev.cosignproject.cosign/image") | .digest' \
+    /usr/lib/zeroos/payload-sig/index.json)
+if [[ "$sig_image" != "$expected" ]]; then
+    echo "The signature copy names $sig_image, not the signed digest $expected." >&2
+    exit 1
+fi
 cosign verify --key /etc/pki/containers/zeroos-cosign.pub --insecure-ignore-tlog=true \
-    --local-image /usr/lib/zeroos/payload > /dev/null
+    --local-image /usr/lib/zeroos/payload-sig > /dev/null
 echo "Embedded ZeroOS image $expected: signature verified with the ZeroOS key."
 %end
 
