@@ -1,9 +1,9 @@
 # ZeroOS unit enablement (docs/os/03, OS-20, OS-25).
 #
-# systemd applies presets on the first boot (no /etc/machine-id yet), and the first
-# matching line wins, with preset files read in lexicographic order. This file sorts
+# The first matching line wins, with preset files read in lexicographic order; this file sorts
 # before Aurora's 89-aurora.preset and 89-aurora-dx.preset, so its lines take precedence.
-# A `systemctl disable` in the Containerfile would be undone by Aurora's presets at first boot.
+# build_files/build.sh applies every line below to the image itself: an Anaconda bootc install
+# writes /etc/machine-id, so systemd's first-boot preset never runs (V-IM03, 2026-12-06).
 
 # OS-20: no rootful Docker daemon; the owner runs Docker rootless (a user service).
 disable docker.socket
@@ -29,6 +29,11 @@ enable auditd.service
 # OS-89, OS-182: the health check every five minutes and its root readings at boot and daily.
 enable zeroos-health.timer
 enable zeroos-health-privileged.timer
+# docs/os/04, OS-123: snapper's timeline (hourly snapshots of home) needs its cleanup timer, or
+# the 24/7/4 limits are never applied; Aurora enables only the timeline timer (VM, 2026-12-06).
+enable snapper-cleanup.timer
+# docs/os/04: compression of the Btrfs subvolumes, applied by a remount (see the unit).
+enable zeroos-btrfs-options.service
 
 # TODO(OS-78, OS-90): ship zeroos-backup@.service and its three timers (zeroos-backup.md),
 # then uncomment. The recipe enables the instanced timers, not zeroos-backup.timer (correction 74).

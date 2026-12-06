@@ -7,6 +7,10 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Fixed
 
+- Btrfs compression (`zstd:1`) is now active: `zeroos-btrfs-options.service` remounts `/var/home`
+  once the subvolumes exist, because the root's first mount had no compression and the
+  subvolumes' fstab option was ignored (VM, V-10). `snapper-cleanup.timer` is enabled, so the
+  24/7/4 snapshot limits are applied (V-11).
 - `zeroos-postinstall` reads the LUKS tokens from `cryptsetup luksDump --dump-json-metadata`:
   cryptsetup 2.8 prints every token after the first `systemd-tpm2` one on stderr, so a re-run
   did not see the recovery key and offered to enrol another (VM install, V-IM83).
