@@ -7,6 +7,9 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Fixed
 
+- `zeroos-postinstall` reads the LUKS tokens from `cryptsetup luksDump --dump-json-metadata`:
+  cryptsetup 2.8 prints every token after the first `systemd-tpm2` one on stderr, so a re-run
+  did not see the recovery key and offered to enrol another (VM install, V-IM83).
 - The unit states of `10-zeroos.preset` are applied in the image: an Anaconda bootc install has
   no first boot for systemd, so rootful Docker and Podman sockets stayed enabled and the
   `zeroos-health` timers disabled (found by the VM install, V-IM03).

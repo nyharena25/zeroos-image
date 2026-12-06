@@ -14,33 +14,31 @@ pub struct Tokens {
     pub recovery: bool,
 }
 
-/// `cryptsetup luksDump <device>`.
+/// `cryptsetup luksDump --dump-json-metadata <device>`: the LUKS2 header as JSON on stdout.
+///
+/// The plain dump cannot be used: cryptsetup 2.8 writes everything after the first
+/// `systemd-tpm2` token's header (the token plugin's details and every later token, such as
+/// `systemd-recovery`) to stderr, so a parser of stdout never sees the recovery token
+/// (found on the first VM install, 2026-12-06).
 pub fn luks_dump_cmd(device: &str) -> Cmd {
-    Cmd::new(bin::CRYPTSETUP, &["luksDump", device])
+    Cmd::new(
+        bin::CRYPTSETUP,
+        &["luksDump", "--dump-json-metadata", device],
+    )
 }
 
-/// Reads the token types from the `Tokens:` section of `cryptsetup luksDump`.
+/// Reads the token types from the `tokens` object of `cryptsetup luksDump --dump-json-metadata`.
+/// Output that is not that JSON yields no tokens, so every enrolment step stays open.
 pub fn parse_tokens(dump: &str) -> Tokens {
     let mut t = Tokens::default();
-    let mut in_tokens = false;
-    for line in dump.lines() {
-        if !line.starts_with([' ', '\t']) {
-            in_tokens = line.trim_end() == "Tokens:";
-            continue;
-        }
-        if !in_tokens {
-            continue;
-        }
-        // Token header lines look like "  0: systemd-tpm2"; their details follow, indented
-        // with a tab ("\tKeyslot:    1").
-        let s = line.trim();
-        if let Some((n, ty)) = s.split_once(':')
-            && !n.is_empty()
-            && n.bytes().all(|b| b.is_ascii_digit())
-        {
-            match ty.trim() {
-                "systemd-tpm2" => t.tpm2 = true,
-                "systemd-recovery" => t.recovery = true,
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(dump) else {
+        return t;
+    };
+    if let Some(tokens) = json.get("tokens").and_then(|v| v.as_object()) {
+        for token in tokens.values() {
+            match token.get("type").and_then(|v| v.as_str()) {
+                Some("systemd-tpm2") => t.tpm2 = true,
+                Some("systemd-recovery") => t.recovery = true,
                 _ => {}
             }
         }
@@ -155,43 +153,13 @@ pub fn check_destination(dest: &Destination, internal: &Internal) -> Result<(), 
 mod tests {
     use super::*;
 
-    const DUMP_NONE: &str = "\
-LUKS header information
-Version:       \t2
-Epoch:         \t3
-UUID:          \t1111
+    const DUMP_NONE: &str =
+        r#"{"keyslots":{"0":{"type":"luks2"}},"tokens":{},"segments":{},"digests":{},"config":{}}"#;
 
-Data segments:
-  0: crypt
-\toffset: 16777216 [bytes]
-
-Keyslots:
-  0: luks2
-\tKey:        512 bits
-
-Tokens:
-Digests:
-  0: pbkdf2
-";
-
-    const DUMP_BOTH: &str = "\
-LUKS header information
-Version:       \t2
-
-Keyslots:
-  0: luks2
-  1: luks2
-  2: luks2
-Tokens:
-  0: systemd-tpm2
-\ttpm2-hash-pcrs:   7
-\ttpm2-pin:         true
-\tKeyslot:    1
-  1: systemd-recovery
-\tKeyslot:    2
-Digests:
-  0: pbkdf2
-";
+    /// Shape of the real dump of the VM install (2026-12-06), trimmed.
+    const DUMP_BOTH: &str = r#"{"keyslots":{"0":{"type":"luks2"},"1":{"type":"luks2"},"2":{"type":"luks2"}},
+"tokens":{"0":{"type":"systemd-tpm2","keyslots":["1"],"tpm2-pin":true},"1":{"type":"systemd-recovery","keyslots":["2"]}},
+"segments":{},"digests":{},"config":{}}"#;
 
     #[test]
     fn no_tokens() {
@@ -210,15 +178,18 @@ Digests:
     }
 
     #[test]
-    fn token_names_outside_the_tokens_section_do_not_count() {
-        let dump = "Keyslots:\n  0: systemd-tpm2\nTokens:\n  0: systemd-recovery\n";
+    fn other_token_types_and_non_json_count_as_absent() {
+        let other = r#"{"tokens":{"0":{"type":"systemd-fido2","keyslots":["1"]}}}"#;
+        assert_eq!(parse_tokens(other), Tokens::default());
         assert_eq!(
-            parse_tokens(dump),
-            Tokens {
-                tpm2: false,
-                recovery: true
-            }
+            parse_tokens(
+                "Tokens:
+  0: systemd-tpm2
+"
+            ),
+            Tokens::default()
         );
+        assert_eq!(parse_tokens(""), Tokens::default());
     }
 
     #[test]

@@ -402,7 +402,8 @@ mod tests {
         }
     }
 
-    const BOTH: &str = "Tokens:\n  0: systemd-tpm2\n  1: systemd-recovery\nDigests:\n";
+    const BOTH: &str =
+        r#"{"tokens":{"0":{"type":"systemd-tpm2"},"1":{"type":"systemd-recovery"}}}"#;
 
     #[test]
     fn everything_done_skips_every_step() {
@@ -417,7 +418,10 @@ mod tests {
     #[test]
     fn firmware_not_confirmed_stops_before_any_enrolment() {
         let fs = MockFs::new().with_file("/dev/tpmrm0", "");
-        let r = MockRunner::new().on("/usr/bin/cryptsetup luksDump", Output::ok("Tokens:\n"));
+        let r = MockRunner::new().on(
+            "/usr/bin/cryptsetup luksDump",
+            Output::ok(r#"{"tokens":{}}"#),
+        );
         let ex = Exec::new(&r, &fs, false);
         let rep = run(&ex, &storage(), &[], false, &mut Script(vec!["no"])).unwrap();
         assert!(rep.stopped_for_firmware);
@@ -439,7 +443,10 @@ mod tests {
             .with_dev("/var", 40)
             .with_dev("/var/tmp", 40);
         let r = MockRunner::new()
-            .on("/usr/bin/cryptsetup luksDump", Output::ok("Tokens:\n"))
+            .on(
+                "/usr/bin/cryptsetup luksDump",
+                Output::ok(r#"{"tokens":{}}"#),
+            )
             .on("/usr/bin/lsblk", Output::ok("/dev/sdb1\n/dev/sdb\n"))
             .on("", Output::ok(""));
         let ex = Exec::new(&r, &fs, false);
@@ -472,11 +479,17 @@ mod tests {
     #[test]
     fn dry_run_phase_b_changes_nothing() {
         let fs = MockFs::new();
-        let r = MockRunner::new().on("/usr/bin/cryptsetup luksDump", Output::ok("Tokens:\n"));
+        let r = MockRunner::new().on(
+            "/usr/bin/cryptsetup luksDump",
+            Output::ok(r#"{"tokens":{}}"#),
+        );
         let ex = Exec::new(&r, &fs, true);
         let rep = run(&ex, &storage(), &[], false, &mut Script(vec![])).unwrap();
         assert!(!rep.luks_header_backed_up);
-        assert_eq!(r.calls(), ["/usr/bin/cryptsetup luksDump /dev/nvme0n1p7"]);
+        assert_eq!(
+            r.calls(),
+            ["/usr/bin/cryptsetup luksDump --dump-json-metadata /dev/nvme0n1p7"]
+        );
         assert!(fs.writes.borrow().is_empty());
     }
 }

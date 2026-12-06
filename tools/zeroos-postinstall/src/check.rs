@@ -250,7 +250,9 @@ mod tests {
             .with_file(MARKER_PATH, &marker.to_json());
         let r = MockRunner::new().on(
             "/usr/bin/cryptsetup luksDump",
-            Output::ok("Tokens:\n  0: systemd-tpm2\n  1: systemd-recovery\n"),
+            Output::ok(
+                r#"{"tokens":{"0":{"type":"systemd-tpm2"},"1":{"type":"systemd-recovery"}}}"#,
+            ),
         );
         let ex = Exec::new(&r, &fs, false);
         let s = gather(&ex, &storage(), &mounts).unwrap();
