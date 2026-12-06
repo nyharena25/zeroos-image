@@ -1,0 +1,21 @@
+# Btrfs mount options of docs/os/04 for the subvolumes zeroos-postinstall creates (OS-129).
+# A Btrfs file system takes its options from its first mount, and on ZeroOS that is the root,
+# mounted from the kernel's rootflags without compression; the compress=zstd:1 of the
+# subvolumes' /etc/fstab lines is then ignored, and systemd-remount-fs cannot apply the root's
+# line to the composefs root (VM install, 2026-12-06). A remount reconfigures the file system,
+# so this remount of /var/home turns compression on for every subvolume.
+[Unit]
+Description=ZeroOS Btrfs compression (zstd:1) for the subvolumes
+Documentation=https://github.com/nyharena25/zeroos-image
+DefaultDependencies=no
+After=var-home.mount
+Before=local-fs.target
+ConditionPathIsMountPoint=/var/home
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/mount -o remount,compress=zstd:1 /var/home
+RemainAfterExit=yes
+
+[Install]
+WantedBy=local-fs.target

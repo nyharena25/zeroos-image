@@ -40,7 +40,7 @@ check "zeroos-health privileged refuses a non-root user" \
 
 check "ZeroOS units verify" in_image '
     cd /usr/lib/systemd/system
-    systemd-analyze verify zeroos-health.service zeroos-health.timer \
+    systemd-analyze verify zeroos-btrfs-options.service zeroos-health.service zeroos-health.timer \
         zeroos-health-privileged.service zeroos-health-privileged.timer'
 
 check "system user zeroos-health is created" in_image '
@@ -58,7 +58,9 @@ check "preset states are applied in the image itself (no first-boot preset on a 
     test "$(systemctl is-enabled podman.socket)" = disabled
     test "$(systemctl is-enabled zeroos-health.timer)" = enabled
     test "$(systemctl is-enabled zeroos-health-privileged.timer)" = enabled
-    test "$(systemctl is-enabled auditd.service)" = enabled'
+    test "$(systemctl is-enabled auditd.service)" = enabled
+    test "$(systemctl is-enabled snapper-cleanup.timer)" = enabled
+    test "$(systemctl is-enabled zeroos-btrfs-options.service)" = enabled'
 
 check "signature policy names the ZeroOS registry" in_image '
     # The policy in effect is the first of these that exists (containers-policy.json(5)).
