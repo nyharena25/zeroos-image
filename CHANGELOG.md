@@ -7,6 +7,9 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
 
 ### Fixed
 
+- The unit states of `10-zeroos.preset` are applied in the image: an Anaconda bootc install has
+  no first boot for systemd, so rootful Docker and Podman sockets stayed enabled and the
+  `zeroos-health` timers disabled (found by the VM install, V-IM03).
 - Offline installer: the `%pre` signature check verifies a copy of the payload layout without the
   image's layers, so it no longer runs out of memory in a 4 GiB installer (V-IM75).
 - Installer ISO CI job (`Build installer ISO`) now runs on `ubuntu-22.04` (kernel `6.8`) using

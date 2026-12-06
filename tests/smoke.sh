@@ -53,6 +53,13 @@ check "preset enables the ZeroOS timers and disables rootful Docker" in_image '
     grep -qx "enable zeroos-health-privileged.timer" "$p"
     grep -qx "disable docker.socket" "$p"'
 
+check "preset states are applied in the image itself (no first-boot preset on a bootc install)" in_image '
+    test "$(systemctl is-enabled docker.socket)" = disabled
+    test "$(systemctl is-enabled podman.socket)" = disabled
+    test "$(systemctl is-enabled zeroos-health.timer)" = enabled
+    test "$(systemctl is-enabled zeroos-health-privileged.timer)" = enabled
+    test "$(systemctl is-enabled auditd.service)" = enabled'
+
 check "signature policy names the ZeroOS registry" in_image '
     # The policy in effect is the first of these that exists (containers-policy.json(5)).
     for f in /etc/containers/policy.json /usr/share/containers/policy.json; do
