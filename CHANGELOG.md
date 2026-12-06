@@ -11,6 +11,9 @@ repository, `../ZeroOS/docs/os/13-decisions.md`.
   once the subvolumes exist, because the root's first mount had no compression and the
   subvolumes' fstab option was ignored (VM, V-10). `snapper-cleanup.timer` is enabled, so the
   24/7/4 snapshot limits are applied (V-11).
+- Installer: ZeroOS's bootloader stays on ZeroOS's own EFI partition. bootupd installed shim and
+  GRUB on the disk's first ESP (Windows') and replaced its fallback loader; the kickstart now
+  moves them to the ESP mounted at `/boot/efi` and restores the other ESPs from a snapshot (V-38).
 - `zeroos-postinstall` reads the LUKS tokens from `cryptsetup luksDump --dump-json-metadata`:
   cryptsetup 2.8 prints every token after the first `systemd-tpm2` one on stderr, so a re-run
   did not see the recovery key and offered to enrol another (VM install, V-IM83).
