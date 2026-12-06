@@ -16,6 +16,136 @@
 # the ISO was built. The installed system follows the target reference for updates.
 bootc --source-imgref=oci:/usr/lib/zeroos/payload:zeroos --target-imgref=@PAYLOAD_TARGET@
 
+# Keep ZeroOS's bootloader on ZeroOS's own EFI system partition (docs/os/04; VM install of
+# 2026-12-06). bootupd installs to the first ESP of the disk, which beside Windows is Windows' ESP,
+# even though ZeroOS's own ESP is mounted at /boot/efi. This %pre writes the guard and snapshots
+# every existing ESP before anything is written; the first %post below moves the bootloader and
+# restores the other ESPs. A failed snapshot only means that ESP is left as bootupd leaves it.
+%pre --interpreter=/usr/bin/bash
+cat > /tmp/zeroos-esp-guard <<'ZEROOS_ESP_GUARD'
+#!/usr/bin/bash
+# zeroos-esp-guard (installer only): keep ZeroOS's bootloader on ZeroOS's own EFI system
+# partition. bootupd, run by `bootc install to-filesystem`, installs to the FIRST ESP of the disk,
+# which beside Windows is Windows' ESP, even when ZeroOS's own ESP is mounted at /boot/efi
+# (VM install of 2026-12-06). `snapshot` (in %pre, before anything is written) saves EFI/BOOT and
+# EFI/fedora of every existing ESP; `fix` (in %post) copies the bootloader to the ESP mounted at
+# /mnt/sysimage/boot/efi, points a "ZeroOS" firmware entry at it, then restores every other ESP
+# from its snapshot. Without a snapshot for an ESP it leaves that ESP as it is.
+set -euo pipefail
+snapdir=/tmp/zeroos-esp-snapshot
+esp_type=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+
+esps() { lsblk -rnpo PATH,PARTTYPE,PARTUUID | awk -v t="$esp_type" 'tolower($2) == t { print $1, tolower($3) }'; }
+subdir() { find "$1/EFI" -maxdepth 1 -type d -iname "$2" 2>/dev/null | head -1; }
+manifest() { (cd "$1" && find EFI -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum); }
+# True when the ESP mounted at $1 differs from the manifest file $2 (or $2 does not exist).
+differs() {
+    local tmp rc=0
+    tmp=$(mktemp)
+    manifest "$1" >"$tmp"
+    cmp -s "$tmp" "$2" || rc=$?
+    rm -f "$tmp"
+    [[ $rc -ne 0 ]]
+}
+
+snapshot() {
+    mkdir -p "$snapdir"
+    local dev uuid m d sub p
+    while read -r dev uuid; do
+        m=$(mktemp -d)
+        if ! mount -o ro "$dev" "$m"; then
+            echo "zeroos-esp-guard: cannot read $dev; it will be left as it is" >&2
+            rmdir "$m"; continue
+        fi
+        d="$snapdir/$uuid"; mkdir -p "$d"
+        for sub in BOOT fedora; do
+            p=$(subdir "$m" "$sub")
+            if [[ -n "$p" ]]; then tar -C "$m/EFI" -cf "$d/$sub.tar" "$(basename "$p")"; fi
+        done
+        manifest "$m" >"$d/manifest"
+        umount "$m"; rmdir "$m"
+        echo "zeroos-esp-guard: snapshot of $dev ($uuid) saved"
+    done < <(esps)
+}
+
+fix() {
+    local target target_uuid tmnt tdir disk partnum dev uuid m src="" src_uuid="" smnt p sub entry
+    tmnt=/mnt/sysimage/boot/efi
+    # Anaconda also bind-mounts it into the sysroot, so findmnt can list it twice.
+    target=$(findmnt -rno SOURCE "$tmnt" | head -1)
+    if [[ -z "$target" ]]; then
+        echo "zeroos-esp-guard: no ESP mounted at $tmnt; nothing to do"; return 0
+    fi
+    target_uuid=$(lsblk -rno PARTUUID "$target" | tr '[:upper:]' '[:lower:]')
+    if [[ -n "$(subdir "$tmnt" fedora)" && -f "$(subdir "$tmnt" fedora)/shimx64.efi" ]]; then
+        echo "zeroos-esp-guard: the bootloader is already on $target"; return 0
+    fi
+    # The ESP bootupd wrote: another ESP holding EFI/fedora/shimx64.efi that changed since %pre.
+    while read -r dev uuid; do
+        [[ "$uuid" == "$target_uuid" ]] && continue
+        m=$(mktemp -d); mount -o ro "$dev" "$m" || { rmdir "$m"; continue; }
+        p=$(subdir "$m" fedora)
+        if [[ -n "$p" && -f "$p/shimx64.efi" ]] && differs "$m" "$snapdir/$uuid/manifest"; then
+            src=$dev; src_uuid=$uuid
+        fi
+        umount "$m"; rmdir "$m"
+        [[ -n "$src" ]] && break
+    done < <(esps)
+    if [[ -z "$src" ]]; then
+        echo "zeroos-esp-guard: no other ESP received the bootloader; nothing to do"; return 0
+    fi
+    echo "zeroos-esp-guard: bootupd installed to $src; moving the bootloader to $target"
+
+    # 1. Copy the bootloader to ZeroOS's own ESP and make it boot from there. Anaconda's mount of
+    #    it is read-only by now, so the ESP is mounted again, read-write, at a private point.
+    smnt=$(mktemp -d); mount "$src" "$smnt"
+    tdir=$(mktemp -d); mount "$target" "$tdir"
+    mkdir -p "$tdir/EFI"
+    for sub in fedora BOOT; do
+        p=$(subdir "$smnt" "$sub")
+        if [[ -n "$p" ]]; then cp -r --preserve=timestamps "$p" "$tdir/EFI/"; fi
+    done
+    sync
+    test -f "$(subdir "$tdir" fedora)/shimx64.efi"
+    umount "$tdir"; rmdir "$tdir"
+    disk=/dev/$(lsblk -rno PKNAME "$target")
+    partnum=$(cat "/sys/class/block/$(basename "$target")/partition")
+    efibootmgr --create --disk "$disk" --part "$partnum" --loader '\EFI\fedora\shimx64.efi' --label ZeroOS >/dev/null
+    # Drop the entries bootupd created on the other ESP.
+    while read -r entry; do
+        efibootmgr --delete-bootnum --bootnum "$entry" >/dev/null
+    done < <(efibootmgr | awk -v u="$src_uuid" 'tolower($0) ~ u && tolower($0) ~ /\\efi\\fedora\\shimx64\.efi/ { sub(/^Boot/, "", $1); sub(/\*$/, "", $1); print $1 }')
+
+    # 2. Restore the other ESP exactly as it was before the install.
+    if [[ ! -f "$snapdir/$src_uuid/manifest" ]]; then
+        echo "zeroos-esp-guard: no snapshot of $src; its EFI/fedora and EFI/BOOT were left in place" >&2
+        umount "$smnt"; rmdir "$smnt"; return 0
+    fi
+    for sub in fedora BOOT; do
+        p=$(subdir "$smnt" "$sub")
+        if [[ -n "$p" ]]; then rm -r "$p"; fi
+        if [[ -f "$snapdir/$src_uuid/$sub.tar" ]]; then tar -C "$smnt/EFI" -xf "$snapdir/$src_uuid/$sub.tar"; fi
+    done
+    sync
+    if ! differs "$smnt" "$snapdir/$src_uuid/manifest"; then
+        echo "zeroos-esp-guard: $src restored to its state before the install"
+    else
+        echo "zeroos-esp-guard: $src differs from its snapshot after the restore" >&2
+    fi
+    umount "$smnt"; rmdir "$smnt"
+    efibootmgr | grep -E '^(BootOrder|Boot[0-9A-F]{4})' || true
+}
+
+case "${1:-}" in
+    snapshot) snapshot ;;
+    fix) fix ;;
+    *) echo "usage: zeroos-esp-guard snapshot|fix" >&2; exit 2 ;;
+esac
+ZEROOS_ESP_GUARD
+chmod 0755 /tmp/zeroos-esp-guard
+/tmp/zeroos-esp-guard snapshot || echo "zeroos-esp-guard snapshot failed; ESPs will be left as bootupd leaves them" >&2
+%end
+
 %pre --erroronfail --interpreter=/usr/bin/bash
 set -euo pipefail
 expected=$(cat /usr/lib/zeroos/payload.digest)
@@ -41,6 +171,18 @@ fi
 cosign verify --key /etc/pki/containers/zeroos-cosign.pub --insecure-ignore-tlog=true \
     --local-image /usr/lib/zeroos/payload-sig > /dev/null
 echo "Embedded ZeroOS image $expected: signature verified with the ZeroOS key."
+%end
+
+# Move the bootloader to ZeroOS's own ESP and restore the other ESPs (see the first %pre). Not
+# fatal: bootc has already installed a working bootloader, and the guard changes nothing until the
+# copy on ZeroOS's ESP is verified, so a failure here leaves a bootable system as bootc made it.
+%post --nochroot --interpreter=/usr/bin/bash
+set -euo pipefail
+if [[ ! -d /sys/firmware/efi ]]; then
+    echo "Not booted in EFI mode; ESP guard skipped."
+    exit 0
+fi
+/tmp/zeroos-esp-guard fix || echo "zeroos-esp-guard fix failed; the bootloader stays where bootc installed it" >&2
 %end
 
 # Queue Universal Blue's kernel and NVIDIA module certificate for MOK enrolment (docs/os/02,
